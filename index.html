@@ -1,0 +1,3939 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Pixel Survivors Apocalypse</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-main: 'Press Start 2P', 'Courier New', monospace;
+    --fs-2xs: clamp(7px, 1.8vw, 9px);
+    --fs-xs:  clamp(8px, 2.2vw, 10px);
+    --fs-sm:  clamp(10px, 2.7vw, 12px);
+    --fs-md:  clamp(12px, 3.3vw, 15px);
+    --fs-lg:  clamp(16px, 4.5vw, 22px);
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    font-family: var(--font-main);
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #07090f;
+    color: #f8fafc;
+    touch-action: none;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* HUD SUPERIOR */
+  #hud {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    left: calc(env(safe-area-inset-left, 0px) + 8px);
+    right: calc(env(safe-area-inset-right, 0px) + 8px);
+    background: rgba(9, 13, 24, 0.9);
+    border: 2px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 8px 10px;
+    z-index: 10;
+    pointer-events: none;
+    display: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  }
+  #hud.active { display: block; }
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-xs);
+    margin-bottom: 5px;
+  }
+  .hud-row:last-child { margin-bottom: 0; }
+  .bar-wrap {
+    width: 100%;
+    height: 9px;
+    background: #1e293b;
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+  .bar-fill { height: 100%; transition: width 0.12s linear; }
+  #hpFill { background: linear-gradient(90deg, #dc2626, #f97316); width: 100%; }
+  #xpFill { background: linear-gradient(90deg, #16a34a, #4ade80); width: 0%; }
+  .horde-badge {
+    background: #7f1d1d;
+    border: 1.5px solid #f87171;
+    color: #fef2f2;
+    padding: 3px 6px;
+    border-radius: 5px;
+    font-size: var(--fs-2xs);
+  }
+
+  /* BARRA DE BOSS */
+  #bossBar {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 114px);
+    left: 12px;
+    right: 112px;
+    background: rgba(24, 6, 12, 0.92);
+    border: 2px solid #ef4444;
+    border-radius: 8px;
+    padding: 6px 8px;
+    z-index: 9;
+    display: none;
+    pointer-events: none;
+  }
+  #bossBar.active { display: block; }
+  #bossName { font-size: var(--fs-2xs); color: #fca5a5; margin-bottom: 4px; text-align: center; }
+  #bossFill { height: 8px; background: linear-gradient(90deg, #991b1b, #ef4444, #facc15); width: 100%; border-radius: 3px; }
+
+  /* MINIMAPA RADAR TÁTICO */
+  #minimapCanvas {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 112px);
+    right: calc(env(safe-area-inset-right, 0px) + 8px);
+    width: clamp(76px, 20vw, 96px);
+    height: clamp(76px, 20vw, 96px);
+    background: rgba(6, 10, 20, 0.88);
+    border: 2px solid #38bdf8;
+    border-radius: 8px;
+    box-shadow: 0 0 0 2px #000, 0 0 12px rgba(56, 189, 248, 0.35);
+    z-index: 9;
+    pointer-events: none;
+    display: none;
+    image-rendering: pixelated;
+  }
+  #minimapCanvas.active { display: block; }
+
+  /* BANNER DE BUFF TEMPORÁRIO */
+  #buffBanner {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 154px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 83, 45, 0.92);
+    border: 2px solid #4ade80;
+    color: #dcfce7;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: var(--fs-2xs);
+    z-index: 9;
+    display: none;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #buffBanner.active { display: block; }
+
+  /* CONTROLES MULTITOQUE EM PARTIDA */
+  .action-btn {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    border-radius: 12px;
+    border: 2.5px solid #fff;
+    color: #fff;
+    font-size: var(--fs-2xs);
+    font-weight: bold;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    z-index: 12;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+    cursor: pointer;
+    touch-action: none;
+  }
+  .action-btn.active { display: flex; }
+  .action-btn:active { transform: scale(0.94); }
+
+  #pauseBtn {
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    width: 46px; height: 46px;
+    background: linear-gradient(180deg, #0284c7, #0369a1);
+  }
+  #buildBtn {
+    left: calc(env(safe-area-inset-left, 0px) + 66px);
+    width: 46px; height: 46px;
+    background: linear-gradient(180deg, #d97706, #92400e);
+  }
+  #buildBtn.open { border-color: #fde047; box-shadow: 0 0 14px rgba(250, 204, 21, 0.7); }
+  #healBtn {
+    right: calc(env(safe-area-inset-right, 0px) + 86px);
+    width: 82px; height: 48px;
+    background: linear-gradient(180deg, #1e293b, #0f172a);
+    border-color: #64748b;
+    color: #94a3b8;
+  }
+  #healBtn.ready {
+    background: linear-gradient(180deg, #15803d, #14532d);
+    border-color: #4ade80;
+    color: #f0fdf4;
+    box-shadow: 0 0 14px rgba(74, 222, 128, 0.45);
+  }
+  #dashBtn {
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+    width: 66px; height: 48px;
+    background: linear-gradient(180deg, #dc2626, #991b1b);
+  }
+  #dashBtn.cd { background: #334155; border-color: #64748b; color: #94a3b8; }
+
+  /* BARRA DE CONSTRUÇÃO */
+  #buildBar {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
+    left: 10px; right: 10px;
+    background: rgba(9, 13, 24, 0.94);
+    border: 2px solid #f59e0b;
+    border-radius: 10px;
+    padding: 6px;
+    display: none;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    z-index: 13;
+  }
+  #buildBar.active { display: flex; }
+  .build-slot {
+    flex: 0 0 auto;
+    min-width: 76px;
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 8px;
+    padding: 5px;
+    text-align: center;
+    color: #f8fafc;
+    font-size: var(--fs-2xs);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    touch-action: pan-x;
+  }
+  .build-slot.selected { border-color: #facc15; background: #334155; }
+
+  /* TELAS E MODAIS */
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);
+    z-index: 20;
+    pointer-events: auto;
+  }
+  .screen.hidden { display: none !important; }
+
+  .lobby-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .game-title {
+    font-size: var(--fs-lg);
+    color: #facc15;
+    text-shadow: 0 3px 0 #78350f, 0 0 16px rgba(250, 204, 21, 0.45);
+    line-height: 1.25;
+  }
+  .game-sub { font-size: var(--fs-2xs); color: #38bdf8; margin-top: 4px; }
+  .top-right-box { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .coin-pill {
+    background: rgba(15, 23, 42, 0.92);
+    border: 2px solid #facc15;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: var(--fs-xs);
+    color: #fef08a;
+  }
+  .daily-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .mini-pill-btn {
+    background: #1e293b;
+    border: 2px solid #64748b;
+    border-radius: 7px;
+    color: #f8fafc;
+    padding: 5px 6px;
+    font-size: 7px;
+    cursor: pointer;
+  }
+  .mini-pill-btn.glow {
+    background: linear-gradient(135deg, #d97706, #b45309);
+    border-color: #fde047;
+    color: #fff;
+    animation: pulseGlow 1.3s infinite alternate;
+  }
+  @keyframes pulseGlow {
+    from { box-shadow: 0 0 4px rgba(250, 204, 21, 0.4); }
+    to   { box-shadow: 0 0 14px rgba(250, 204, 21, 0.95); }
+  }
+
+  .lobby-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 480px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .selector-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(10, 14, 26, 0.92);
+    border: 2px solid #a855f7;
+    border-radius: 10px;
+    padding: 7px 8px;
+    gap: 8px;
+  }
+  .selector-box.map-box { border-color: #06b6d4; }
+  .arrow-btn {
+    width: 34px; height: 34px;
+    background: #0284c7;
+    border: 2px solid #bae6fd;
+    border-radius: 8px;
+    color: #fff;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+  }
+  .selector-info { text-align: center; flex: 1; }
+  .selector-title { font-size: var(--fs-xs); color: #f8fafc; margin-bottom: 4px; }
+  .selector-sub { font-size: var(--fs-2xs); color: #f472b6; }
+  .quick-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .q-btn {
+    background: rgba(15, 23, 42, 0.94);
+    border: 2px solid #475569;
+    border-radius: 8px;
+    color: #e2e8f0;
+    padding: 7px 4px;
+    font-size: var(--fs-2xs);
+    cursor: pointer;
+    text-align: center;
+  }
+  .q-btn.upg { border-color: #22c55e; color: #86efac; }
+  .big-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: 2.5px solid #fff;
+    color: #fff;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.6);
+  }
+  .big-btn.play { background: linear-gradient(180deg, #0ea5e9, #0369a1); }
+  .big-btn.shop { background: linear-gradient(180deg, #9333ea, #581c87); }
+
+  /* OVERLAYS / MODAIS */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 7, 15, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    z-index: 30;
+  }
+  .modal-backdrop.hidden { display: none !important; }
+  .modal-card {
+    width: 100%;
+    max-width: 480px;
+    max-height: 86vh;
+    background: #0f172a;
+    border: 2.5px solid #38bdf8;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: var(--fs-sm);
+    color: #facc15;
+  }
+  .close-btn {
+    background: #dc2626;
+    border: 2px solid #fca5a5;
+    border-radius: 7px;
+    color: #fff;
+    padding: 5px 9px;
+    font-size: var(--fs-xs);
+    cursor: pointer;
+  }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .tab {
+    padding: 7px 3px;
+    font-size: 7px;
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 6px;
+    color: #94a3b8;
+    cursor: pointer;
+    text-align: center;
+  }
+  .tab.active {
+    background: linear-gradient(135deg, #0284c7, #38bdf8);
+    border-color: #fff;
+    color: #fff;
+  }
+  .shop-list, .mission-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-right: 2px;
+  }
+  .item-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #1e293b;
+    border: 2px solid #334155;
+    border-radius: 9px;
+    padding: 7px;
+  }
+  .item-card.owned { border-color: #38bdf8; }
+  .item-card.equipped { border-color: #4ade80; background: #14332a; }
+  .item-preview {
+    width: 34px; height: 34px;
+    background: #090d16;
+    border: 1.5px solid #475569;
+    border-radius: 6px;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+  }
+  .item-info { flex: 1; min-width: 0; }
+  .item-name { font-size: var(--fs-xs); color: #f8fafc; margin-bottom: 3px; }
+  .item-desc { font-size: var(--fs-2xs); color: #94a3b8; line-height: 1.35; }
+  .item-btn {
+    padding: 7px 8px;
+    border-radius: 7px;
+    border: 2px solid #fff;
+    font-size: var(--fs-2xs);
+    cursor: pointer;
+    flex-shrink: 0;
+    color: #fff;
+  }
+  .item-btn.buy { background: #d97706; }
+  .item-btn.equip { background: #0284c7; }
+  .item-btn.unequip { background: #16a34a; }
+  .item-btn.locked { background: #334155; border-color: #64748b; color: #94a3b8; }
+
+  .lv-card {
+    background: #1e293b;
+    border: 2px solid #38bdf8;
+    border-radius: 10px;
+    padding: 10px;
+    cursor: pointer;
+    text-align: left;
+    color: #fff;
+  }
+  .lv-card.evo { background: linear-gradient(135deg, #422006, #713f12); border-color: #facc15; }
+  .lv-card-title { font-size: var(--fs-xs); color: #facc15; margin-bottom: 5px; }
+  .lv-card-desc { font-size: var(--fs-2xs); color: #e2e8f0; line-height: 1.4; }
+
+  textarea.save-box {
+    width: 100%; height: 92px;
+    background: #090d16;
+    border: 2px solid #475569;
+    border-radius: 8px;
+    color: #38bdf8;
+    padding: 8px;
+    font-size: var(--fs-2xs);
+    resize: none;
+  }
+
+  #toast {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.96);
+    border: 2px solid #facc15;
+    color: #fef08a;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: var(--fs-2xs);
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    text-align: center;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<canvas id="minimapCanvas" width="96" height="96"></canvas>
+
+<!-- HUD EM PARTIDA -->
+<div id="hud">
+  <div class="hud-row">
+    <span id="hudHp">HP 120/120</span>
+    <span id="hudHorde" class="horde-badge">HORDA 1x</span>
+  </div>
+  <div class="bar-wrap"><div id="hpFill" class="bar-fill"></div></div>
+  <div class="hud-row">
+    <span id="hudLv">LV 1</span>
+    <span id="hudTime">00:00</span>
+    <span id="hudKills">KILLS 0</span>
+  </div>
+  <div class="bar-wrap"><div id="xpFill" class="bar-fill"></div></div>
+  <div class="hud-row">
+    <span id="hudCoins" style="color:#facc15">💰0</span>
+    <span id="hudScrap" style="color:#94a3b8">🔩25</span>
+    <span id="hudWeapon" style="color:#38bdf8">PISTOLA</span>
+  </div>
+</div>
+
+<div id="bossBar">
+  <div id="bossName">CHEFE MUTANTE</div>
+  <div id="bossFill"></div>
+</div>
+
+<div id="buffBanner">⚡ CADÊNCIA 2X ATIVA!</div>
+
+<!-- BOTÕES MULTITOQUE EM PARTIDA -->
+<button id="pauseBtn" class="action-btn">⏸</button>
+<button id="buildBtn" class="action-btn">🛠</button>
+<div id="buildBar"></div>
+<button id="healBtn" class="action-btn">💊 CURA<br><span id="healPoolTxt">+0 HP</span></button>
+<button id="dashBtn" class="action-btn">DASH<br><span id="dashCdTxt">OK</span></button>
+
+<!-- LOBBY PRINCIPAL -->
+<div id="lobbyScreen" class="screen">
+  <div class="lobby-top">
+    <div>
+      <div class="game-title">PIXEL<br>SURVIVORS</div>
+      <div class="game-sub">☣ APOCALYPSE EDITION ☣</div>
+    </div>
+    <div class="top-right-box">
+      <div class="coin-pill">💰 <span id="lobbyCoins">0</span></div>
+      <div class="daily-row">
+        <button id="dailyChestBtn" class="mini-pill-btn glow">🎁 DIÁRIO</button>
+        <button id="missionsBtn" class="mini-pill-btn">📋 MISSÕES</button>
+        <button id="bestiaryBtn" class="mini-pill-btn">📖 BESTIÁRIO</button>
+        <button id="rankingBtn" class="mini-pill-btn">🏆 RANK</button>
+        <button id="muteLobbyBtn" class="mini-pill-btn">🔊</button>
+        <button id="helpBtn" class="mini-pill-btn">❓</button>
+      </div>
+      <div id="autoSaveBadge" style="font-size:7px;color:#4ade80;opacity:0.85;">💾 AUTO-SAVE ATIVO</div>
+    </div>
+  </div>
+
+  <div class="lobby-bottom">
+    <div class="selector-box">
+      <button id="prevCharBtn" class="arrow-btn">&lt;</button>
+      <div class="selector-info">
+        <div id="charTitle" class="selector-title">SOLDADO (LV.1)</div>
+        <div id="charSub" class="selector-sub">Blindagem tática</div>
+      </div>
+      <button id="nextCharBtn" class="arrow-btn">&gt;</button>
+    </div>
+
+    <div class="selector-box map-box">
+      <button id="prevMapBtn" class="arrow-btn">&lt;</button>
+      <div class="selector-info">
+        <div id="mapTitle" class="selector-title">FLORESTA CONTAMINADA</div>
+        <div id="mapSub" class="selector-sub">Zona de Quarentena</div>
+      </div>
+      <button id="nextMapBtn" class="arrow-btn">&gt;</button>
+    </div>
+
+    <div class="quick-row">
+      <button id="upgCharBtn" class="q-btn upg">⬆ UPGRADE</button>
+      <button id="loreBtn" class="q-btn">📖 HISTÓRIA</button>
+      <button id="lobbyThemeBtn" class="q-btn">🎨 LOBBY</button>
+      <button id="saveBtn" class="q-btn">💾 SAVE</button>
+    </div>
+
+    <button id="playBtn" class="big-btn play">▶ INICIAR MISSÃO</button>
+    <button id="shopBtn" class="big-btn shop">⚔ ARSENAL / LOJA</button>
+  </div>
+</div>
+
+<!-- MODAL DA LOJA -->
+<div id="shopModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span>⚔ ARSENAL &amp; ESQUADRÃO</span>
+      <button id="closeShopBtn" class="close-btn">X</button>
+    </div>
+    <div style="font-size:var(--fs-2xs);color:#fef08a;">Saldo: 💰 <span id="shopCoins">0</span></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="weapons">ARMAS</button>
+      <button class="tab" data-tab="powers">PODERES</button>
+      <button class="tab" data-tab="squad">HUMANOS</button>
+      <button class="tab" data-tab="robots">ROBÔS</button>
+      <button class="tab" data-tab="machines">MÁQUINAS</button>
+    </div>
+    <div class="shop-list" id="shopList"></div>
+  </div>
+</div>
+
+<!-- MODAL DE MISSÕES DIÁRIAS -->
+<div id="missionsModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span>📋 MISSÕES DIÁRIAS</span>
+      <button id="closeMissionsBtn" class="close-btn">X</button>
+    </div>
+    <div class="mission-list" id="missionsList"></div>
+  </div>
+</div>
+
+<!-- MODAL DE BESTIÁRIO (200 CONQUISTAS) -->
+<div id="bestiaryModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span id="bestiaryTitle">📖 BESTIÁRIO (0/200)</span>
+      <button id="closeBestiaryBtn" class="close-btn">X</button>
+    </div>
+    <div id="bestiaryBonusSummary" style="font-size:7px;line-height:1.4;color:#4ade80;background:#14332a;border:1.5px solid #22c55e;border-radius:7px;padding:6px 8px;">Bônus Ativos: Nenhum</div>
+    <div style="display:flex;gap:4px;align-items:center;">
+      <div class="tabs" style="flex:1;grid-template-columns:repeat(4,1fr);">
+        <button class="tab b-tab active" data-btab="all">TODAS</button>
+        <button class="tab b-tab" data-btab="zombies">ZUMBIS</button>
+        <button class="tab b-tab" data-btab="bosses">CHEFES</button>
+        <button class="tab b-tab" data-btab="combat">COMBATE</button>
+      </div>
+      <button id="claimAllAchBtn" class="item-btn unequip" style="padding:7px 6px;font-size:7px;">RESGATAR</button>
+    </div>
+    <div class="mission-list" id="bestiaryList"></div>
+  </div>
+</div>
+
+<!-- MODAL DE RANKING GLOBAL TOP 50 -->
+<div id="rankingModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span>🏆 LIGA GLOBAL TOP 50</span>
+      <button id="closeRankingBtn" class="close-btn">X</button>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <input id="playerNickInput" type="text" maxlength="14" placeholder="SEU APELIDO" style="flex:1;background:#090d16;border:2px solid #38bdf8;border-radius:7px;color:#facc15;padding:6px 8px;font-size:var(--fs-2xs);">
+      <button id="saveNickBtn" class="item-btn equip">SALVAR</button>
+    </div>
+    <div id="myRankBanner" style="font-size:var(--fs-2xs);color:#fef08a;background:#1e293b;border:1.5px solid #facc15;border-radius:7px;padding:6px 8px;display:flex;justify-content:space-between;">
+      <span>SUA POSIÇÃO: #51</span>
+      <span>0 PTS</span>
+    </div>
+    <div class="mission-list" id="rankingList"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <button id="shareRankBtn" class="q-btn upg" style="padding:8px;">📤 MEU CÓDIGO</button>
+      <button id="importRankBtn" class="q-btn" style="padding:8px;border-color:#38bdf8;color:#38bdf8;">📥 ADD AMIGO</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE LEVEL UP -->
+<div id="levelUpModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span>🌟 SUBIU DE NÍVEL!</span>
+    </div>
+    <div style="font-size:var(--fs-2xs);color:#94a3b8;">Escolha uma melhoria tática:</div>
+    <div id="levelUpCards" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<!-- MODAL DE PAUSA -->
+<div id="pauseModal" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:340px;text-align:center;">
+    <div class="modal-header" style="justify-content:center;"><span>JOGO PAUSADO</span></div>
+    <button id="resumeBtn" class="big-btn play">▶ CONTINUAR</button>
+    <button id="mutePauseBtn" class="big-btn" style="background:#334155;border-color:#94a3b8;">🔊 SOM: LIGADO</button>
+    <button id="quitBtn" class="big-btn shop" style="background:#991b1b;">🏠 VOLTAR AO LOBBY</button>
+  </div>
+</div>
+
+<!-- MODAL DE HISTÓRIA / SAVE -->
+<div id="infoModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span id="infoModalTitle">INFORMAÇÕES</span>
+      <button id="closeInfoBtn" class="close-btn">X</button>
+    </div>
+    <div id="infoModalBody" style="font-size:var(--fs-2xs);line-height:1.5;color:#e2e8f0;"></div>
+  </div>
+</div>
+
+<!-- TELA DE GAME OVER -->
+<div id="gameOverScreen" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:360px;text-align:center;">
+    <div style="font-size:var(--fs-md);color:#ef4444;">MISSÃO ENCERRADA</div>
+    <div style="font-size:var(--fs-xs);line-height:1.8;background:#1e293b;padding:10px;border-radius:8px;">
+      <div>TEMPO: <span id="finalTime" style="color:#38bdf8">00:00</span></div>
+      <div>ABATES: <span id="finalKills" style="color:#f87171">0</span></div>
+      <div>MOEDAS GANHAS: <span id="finalCoins" style="color:#facc15">+0</span></div>
+    </div>
+    <button id="reviveBtn" class="big-btn" style="background:linear-gradient(180deg,#16a34a,#14532d);border-color:#4ade80;">💖 SEGUNDA CHANCE (50% HP)</button>
+    <button id="retryBtn" class="big-btn play">↻ JOGAR NOVAMENTE</button>
+    <button id="homeBtn" class="big-btn shop">🏠 LOBBY</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ============================================================================
+   1. UTILITÁRIOS, ÁUDIO E DEFINIÇÕES DE CONQUISTAS
+   ============================================================================ */
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const rand = (min, max) => Math.random() * (max - min) + min;
+const dist2 = (x1, y1, x2, y2) => (x1 - x2) ** 2 + (y1 - y2) ** 2;
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function bindMultiTouch(el, fn) {
+  if (!el) return;
+  let lastTap = 0;
+  el.addEventListener('touchstart', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastTap = Date.now();
+    fn(e);
+  }, { passive: false });
+  el.addEventListener('click', e => {
+    if (Date.now() - lastTap < 350) return;
+    fn(e);
+  });
+}
+
+const SAVE_KEY = 'pixel_survivors_apoc_v1';
+
+const ZOMBIE_SPECIES = [
+  { id: 'walker', type: 'walker', bossKind: 0, name: 'ZUMBI WALKER', tiers: [50, 150, 400, 1000, 2500, 5000, 10000, 25000, 50000, 100000], stat: 'dmg', val: 0.005, unit: '% Dano' },
+  { id: 'runner', type: 'runner', bossKind: 0, name: 'ZUMBI CORREDOR', tiers: [40, 120, 300, 800, 2000, 4000, 8000, 20000, 40000, 80000], stat: 'cd', val: 0.004, unit: '% Cadência' },
+  { id: 'tank', type: 'tank', bossKind: 0, name: 'BRUTAMONTES', tiers: [20, 60, 150, 400, 1000, 2000, 4000, 10000, 20000, 40000], stat: 'hp', val: 6, unit: ' HP Máx' },
+  { id: 'shooter', type: 'shooter', bossKind: 0, name: 'CUSPIDOR ÁCIDO', tiers: [25, 75, 200, 500, 1200, 2500, 5000, 12000, 25000, 50000], stat: 'coins', val: 0.01, unit: '% Moedas' },
+  { id: 'exploder', type: 'exploder', bossKind: 0, name: 'ZUMBI BOMBA', tiers: [20, 60, 150, 400, 1000, 2000, 4000, 10000, 20000, 40000], stat: 'speed', val: 0.004, unit: '% Vel.' }
+];
+
+const BOSS_SPECIES = [
+  { id: 'boss_0', type: 'boss', bossKind: 0, name: 'COLOSSO DE FERRO', tiers: [1, 3, 5, 10, 18, 30, 45, 65, 90, 120], stat: 'crit', val: 0.005, unit: '% Crítico' },
+  { id: 'boss_1', type: 'boss', bossKind: 1, name: 'HYDRA MUTANTE', tiers: [1, 3, 5, 10, 18, 30, 45, 65, 90, 120], stat: 'dmg', val: 0.006, unit: '% Dano' },
+  { id: 'boss_2', type: 'boss', bossKind: 2, name: 'NECRO-LORDE', tiers: [1, 3, 5, 10, 18, 30, 45, 65, 90, 120], stat: 'hp', val: 8, unit: ' HP Máx' },
+  { id: 'boss_3', type: 'boss', bossKind: 3, name: 'TITÃ VULCÂNICO', tiers: [1, 3, 5, 10, 18, 30, 45, 65, 90, 120], stat: 'cd', val: 0.005, unit: '% Cadência' }
+];
+
+const ACHIEVEMENTS_200 = (() => {
+  const list = [];
+  ZOMBIE_SPECIES.forEach(sp => {
+    sp.tiers.forEach((goal, idx) => {
+      const disp = sp.stat === 'hp' ? `+${sp.val}` : `+${(sp.val * 100).toFixed(1)}`;
+      list.push({
+        id: `z_${sp.id}_${idx}`, cat: 'zombies', type: sp.type, bossKind: 0,
+        title: `${sp.name} ${['I','II','III','IV','V','VI','VII','VIII','IX','X'][idx]}`,
+        desc: `Abata ${goal.toLocaleString('pt-BR')} ${sp.name}.`,
+        goal, rewardCoins: 35 + idx * 25,
+        stat: sp.stat, val: sp.val, bonusTxt: `${disp}${sp.unit}`
+      });
+    });
+  });
+  BOSS_SPECIES.forEach(sp => {
+    sp.tiers.forEach((goal, idx) => {
+      const disp = sp.stat === 'hp' ? `+${sp.val}` : `+${(sp.val * 100).toFixed(1)}`;
+      list.push({
+        id: `b_${sp.id}_${idx}`, cat: 'bosses', type: 'boss', bossKind: sp.bossKind,
+        title: `${sp.name} ${['I','II','III','IV','V','VI','VII','VIII','IX','X'][idx]}`,
+        desc: `Derrote ${goal}x ${sp.name}.`,
+        goal, rewardCoins: 80 + idx * 45,
+        stat: sp.stat, val: sp.val, bonusTxt: `${disp}${sp.unit}`
+      });
+    });
+  });
+  const totalKillGoals = [100, 250, 500, 1000, 2000, 3500, 5000, 8000, 12000, 18000, 25000, 35000, 50000, 70000, 95000, 125000, 160000, 200000, 250000, 350000];
+  totalKillGoals.forEach((g, i) => list.push({
+    id: `c_kills_${i}`, cat: 'combat', type: 'walker', bossKind: 0,
+    title: `EXTERMINADOR #${i + 1}`, desc: `Acumule ${g.toLocaleString('pt-BR')} abates totais.`,
+    goal: g, rewardCoins: 40 + i * 20, stat: 'dmg', val: 0.004, bonusTxt: '+0.4% Dano'
+  }));
+
+  const timeGoals = [60, 180, 300, 600, 900, 1200, 1800, 2400, 3600, 5400, 7200, 10800, 14400, 18000, 25200, 32400, 43200, 54000, 72000, 90000];
+  timeGoals.forEach((g, i) => list.push({
+    id: `c_time_${i}`, cat: 'combat', type: 'runner', bossKind: 0,
+    title: `SOBREVIVENTE #${i + 1}`, desc: `Sobreviva ${Math.round(g / 60)} min acumulados.`,
+    goal: g, rewardCoins: 45 + i * 20, stat: 'hp', val: 5, bonusTxt: '+5 HP Máx'
+  }));
+
+  const coinGoals = [500, 1500, 3000, 6000, 10000, 16000, 25000, 38000, 55000, 75000, 100000, 140000, 190000, 250000, 320000, 400000, 500000, 650000, 800000, 1000000];
+  coinGoals.forEach((g, i) => list.push({
+    id: `c_coins_${i}`, cat: 'combat', type: 'shooter', bossKind: 0,
+    title: `MAGNATA #${i + 1}`, desc: `Ganhe ${g.toLocaleString('pt-BR')} moedas totais.`,
+    goal: g, rewardCoins: 50 + i * 25, stat: 'coins', val: 0.008, bonusTxt: '+0.8% Moedas'
+  }));
+
+  const buildGoals = [3, 8, 15, 25, 40, 60, 90, 130, 180, 240, 310, 400, 500, 620, 760, 920, 1100, 1350, 1650, 2000];
+  buildGoals.forEach((g, i) => list.push({
+    id: `c_builds_${i}`, cat: 'combat', type: 'tank', bossKind: 0,
+    title: `ARQUITETO #${i + 1}`, desc: `Construa ${g} estruturas defensivas.`,
+    goal: g, rewardCoins: 35 + i * 18, stat: 'hp', val: 4, bonusTxt: '+4 HP Máx'
+  }));
+
+  const dropGoals = [1, 3, 6, 10, 16, 24, 35, 50, 70, 95, 125, 160, 200, 250, 320];
+  dropGoals.forEach((g, i) => list.push({
+    id: `c_drops_${i}`, cat: 'combat', type: 'exploder', bossKind: 0,
+    title: `CAÇADOR DE DROPS #${i + 1}`, desc: `Resgate ${g} caixas de suprimento AirDrop.`,
+    goal: g, rewardCoins: 60 + i * 30, stat: 'speed', val: 0.004, bonusTxt: '+0.4% Vel.'
+  }));
+
+  const colGoals = [2, 5, 10, 15, 22, 30, 38, 46, 54, 62, 70, 78, 86, 94, 102];
+  colGoals.forEach((g, i) => list.push({
+    id: `c_col_${i}`, cat: 'combat', type: 'boss', bossKind: 0,
+    title: `COLECIONADOR #${i + 1}`, desc: `Desbloqueie ${g} itens no Arsenal/Esquadrão.`,
+    goal: g, rewardCoins: 75 + i * 35, stat: 'crit', val: 0.005, bonusTxt: '+0.5% Crítico'
+  }));
+
+  return list;
+})();
+
+function getAchProgress(ach) {
+  const b = gameSave.bestiary || {};
+  const st = gameSave.stats || {};
+  if (ach.id.startsWith('z_')) return b[ach.id.split('_')[1]] || 0;
+  if (ach.id.startsWith('b_')) {
+    const p = ach.id.split('_');
+    return b[`${p[1]}_${p[2]}`] || 0;
+  }
+  if (ach.id.startsWith('c_kills_')) return st.totalKills || 0;
+  if (ach.id.startsWith('c_time_')) return Math.floor(st.totalTime || 0);
+  if (ach.id.startsWith('c_coins_')) return st.totalCoins || 0;
+  if (ach.id.startsWith('c_builds_')) return st.totalBuilds || 0;
+  if (ach.id.startsWith('c_drops_')) return st.totalAirdrops || 0;
+  if (ach.id.startsWith('c_col_')) {
+    return (gameSave.ownedWeapons?.length || 0) + (gameSave.ownedPowers?.length || 0) +
+           (gameSave.ownedSquad?.length || 0) + (gameSave.ownedRobots?.length || 0) +
+           (gameSave.ownedMachines?.length || 0) + (gameSave.ownedChars?.length || 0);
+  }
+  return 0;
+}
+
+function getBestiaryBonuses() {
+  const claimed = gameSave.claimedAch || [];
+  let dmg = 0, cd = 0, hp = 0, coins = 0, speed = 0, crit = 0;
+  for (const id of claimed) {
+    const a = ACHIEVEMENTS_200.find(x => x.id === id);
+    if (!a) continue;
+    if (a.stat === 'dmg') dmg += a.val;
+    else if (a.stat === 'cd') cd += a.val;
+    else if (a.stat === 'hp') hp += a.val;
+    else if (a.stat === 'coins') coins += a.val;
+    else if (a.stat === 'speed') speed += a.val;
+    else if (a.stat === 'crit') crit += a.val;
+  }
+  return { dmg, cd: Math.min(0.45, cd), hp, coins, speed, crit };
+}
+
+const AudioSys = {
+  ctx: null,
+  init() {
+    if (gameSave && gameSave.muted) return;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  play(type) {
+    if ((gameSave && gameSave.muted) || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    if (type === 'shoot') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.start(now); osc.stop(now + 0.06);
+    } else if (type === 'coin') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(1180, now + 0.05);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.start(now); osc.stop(now + 0.11);
+    } else if (type === 'heal') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.22);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now); osc.stop(now + 0.22);
+    } else if (type === 'explosion') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(32, now + 0.24);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now); osc.stop(now + 0.24);
+    } else if (type === 'hurt') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.linearRampToValueAtTime(70, now + 0.14);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.start(now); osc.stop(now + 0.14);
+    } else if (type === 'buy' || type === 'lvup') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(780, now + 0.08);
+      osc.frequency.setValueAtTime(1040, now + 0.16);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.25);
+    }
+  }
+};
+
+/* ============================================================================
+   2. FÁBRICA DE PERSONAGENS CHIBI 16x24 (4 DIREÇÕES, 3 ANIMAÇÕES x 6 QUADROS)
+   ============================================================================ */
+function criarPersonagem(customCfg) {
+  const CFG = { w: 16, h: 24, ox: 0, oy: 0, type: "soldier", pal: {}, ...customCfg };
+
+  function createBuffer() {
+    const grid = Array.from({ length: CFG.h }, () => Array(CFG.w).fill(null));
+    return {
+      grid,
+      px(x, y, c) {
+        const ix = (x + CFG.ox) | 0, iy = (y + CFG.oy) | 0;
+        if (ix >= 0 && ix < CFG.w && iy >= 0 && iy < CFG.h) grid[iy][ix] = c;
+      },
+      rect(x, y, w, h, c) {
+        for (let dy = 0; dy < h; dy++)
+          for (let dx = 0; dx < w; dx++) this.px(x + dx, y + dy, c);
+      },
+      mirrorH() {
+        for (let y = 0; y < CFG.h; y++) grid[y].reverse();
+      },
+      applyOutline(outlineColor = "#090d16") {
+        const copy = grid.map(row => [...row]);
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        for (let y = 0; y < CFG.h; y++) {
+          for (let x = 0; x < CFG.w; x++) {
+            if (copy[y][x] === null) {
+              for (const [dx, dy] of dirs) {
+                const nx = x + dx, ny = y + dy;
+                if (nx >= 0 && nx < CFG.w && ny >= 0 && ny < CFG.h && copy[ny][nx] !== null) {
+                  grid[y][x] = outlineColor;
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+  }
+
+  function renderFrame(animId, dir, frame) {
+    const buf = createBuffer();
+    const { pal, type } = CFG;
+    const shouldMirror = (dir === 2);
+    const effectiveDir = shouldMirror ? 1 : dir;
+
+    let bobY = 0, leftLegY = 0, rightLegY = 0, leftArmY = 0, rightArmY = 0, sideStride = 0;
+    if (animId === 'idle') {
+      bobY = [0, 0, 1, 1, 1, 0][frame];
+      leftArmY = [0, 0, 1, 1, 0, 0][frame];
+      rightArmY = [0, 0, 1, 1, 0, 0][frame];
+    } else if (animId === 'walk') {
+      bobY = [0, -1, 0, 0, -1, 0][frame];
+      leftLegY = [-1, -1, 0, 0, 0, 0][frame];
+      rightLegY = [0, 0, 0, -1, -1, 0][frame];
+      leftArmY = [1, 0, -1, -1, 0, 1][frame];
+      rightArmY = [-1, 0, 1, 1, 0, -1][frame];
+      sideStride = [-2, -1, 0, 2, 1, 0][frame];
+    } else if (animId === 'run') {
+      bobY = [0, 1, -1, 0, 1, -1][frame];
+      leftLegY = [-1, -1, 0, 0, -1, -1][frame];
+      rightLegY = [0, -1, -1, -1, -1, 0][frame];
+      leftArmY = [1, 0, -1, -1, 0, 1][frame];
+      rightArmY = [-1, 0, 1, 1, 0, -1][frame];
+      sideStride = [-2, -1, 1, 2, 1, -1][frame];
+    }
+
+    const headY = 2 + bobY;
+    const bodyY = headY + 10;
+    const legY = bodyY + 6;
+
+    if (effectiveDir === 0 || effectiveDir === 3) {
+      const isFront = (effectiveDir === 0);
+      buf.rect(5, headY + 1, 6, 1, pal.headHi);
+      buf.rect(4, headY + 2, 8, 6, pal.headMain);
+      buf.rect(5, headY + 8, 6, 1, pal.headShade);
+
+      if (isFront) {
+        if (type === 'soldier') {
+          buf.rect(4, headY + 6, 8, 2, pal.skinMain);
+          buf.rect(5, headY + 8, 6, 1, pal.skinShade);
+          buf.rect(4, headY + 4, 8, 2, pal.visorDark);
+          buf.rect(5, headY + 4, 6, 2, pal.visorBright);
+          buf.px(5, headY + 4, "#bae6fd");
+          buf.px(9, headY + 4, "#bae6fd");
+        } else if (type === 'scientist') {
+          buf.rect(4, headY + 3, 8, 5, pal.skinMain);
+          buf.rect(5, headY + 8, 6, 1, pal.skinShade);
+          buf.rect(4, headY + 4, 3, 3, pal.glassFrame);
+          buf.rect(9, headY + 4, 3, 3, pal.glassFrame);
+          buf.rect(7, headY + 5, 2, 1, pal.glassFrame);
+          buf.rect(5, headY + 5, 2, 2, pal.glassLens);
+          buf.rect(9, headY + 5, 2, 2, pal.glassLens);
+          buf.px(5, headY + 5, "#e0f2fe");
+          buf.px(9, headY + 5, "#e0f2fe");
+        } else if (type === 'mercenary') {
+          buf.rect(4, headY + 4, 8, 2, pal.skinMain);
+          buf.rect(5, headY + 4, 2, 2, pal.eyeColor);
+          buf.px(5, headY + 4, "#ffffff");
+          buf.rect(9, headY + 4, 2, 2, pal.eyeColor);
+          buf.px(9, headY + 4, "#ffffff");
+          buf.rect(4, headY + 6, 8, 3, pal.maskMain);
+          buf.rect(7, headY + 5, 2, 1, pal.maskMain);
+        } else if (type === 'huntress') {
+          buf.rect(4, headY + 4, 8, 4, pal.skinMain);
+          buf.rect(5, headY + 8, 6, 1, pal.skinShade);
+          buf.rect(5, headY + 5, 2, 2, pal.eyeColor);
+          buf.px(5, headY + 5, "#c4b5fd");
+          buf.rect(9, headY + 5, 2, 2, pal.eyeColor);
+          buf.px(9, headY + 5, "#c4b5fd");
+        } else if (type === 'nomad') {
+          buf.rect(4, headY + 3, 8, 3, pal.skinMain);
+          buf.rect(5, headY + 4, 2, 2, pal.eyeColor);
+          buf.px(5, headY + 4, "#bae6fd");
+          buf.rect(9, headY + 4, 2, 2, pal.eyeColor);
+          buf.px(9, headY + 4, "#bae6fd");
+          buf.rect(4, headY + 6, 8, 2, pal.scarfMain);
+          buf.rect(5, headY + 8, 6, 1, pal.scarfShade);
+        } else if (type === 'android') {
+          buf.rect(4, headY + 3, 8, 5, pal.faceDark);
+          buf.rect(5, headY + 8, 6, 1, pal.faceDark);
+          buf.rect(5, headY + 5, 2, 2, pal.eyeColor);
+          buf.px(5, headY + 5, "#e0f2fe");
+          buf.rect(9, headY + 5, 2, 2, pal.eyeColor);
+          buf.px(9, headY + 5, "#e0f2fe");
+        }
+      }
+
+      if (type === 'soldier') {
+        buf.rect(5, headY, 6, 1, pal.headMain);
+        buf.rect(4, headY + 1, 8, 3, pal.headMain);
+        buf.rect(3, headY + 3, 1, 3, pal.headShade);
+        buf.rect(12, headY + 3, 1, 3, pal.headShade);
+        buf.rect(7, headY, 2, 3, pal.visorBright);
+        if (!isFront) {
+          buf.rect(4, headY + 2, 8, 7, pal.headMain);
+          buf.rect(7, headY + 1, 2, 5, pal.visorBright);
+        }
+      } else if (type === 'scientist') {
+        buf.rect(5, headY, 6, 1, pal.hairMain);
+        buf.rect(3, headY + 1, 10, 3, pal.hairMain);
+        buf.rect(3, headY + 4, 1, 2, pal.hairShade);
+        buf.rect(12, headY + 4, 1, 2, pal.hairShade);
+        if (isFront) {
+          buf.px(5, headY + 4, pal.hairMain);
+          buf.px(8, headY + 4, pal.hairMain);
+          buf.px(10, headY + 4, pal.hairMain);
+        } else {
+          buf.rect(4, headY + 2, 8, 7, pal.hairMain);
+          buf.rect(5, headY + 7, 6, 2, pal.hairShade);
+        }
+      } else if (type === 'mercenary') {
+        buf.rect(5, headY, 6, 1, pal.headMain);
+        buf.rect(4, headY + 1, 8, 2, pal.headMain);
+        buf.rect(3, headY + 2, 10, 2, pal.bandana);
+        buf.rect(2, headY + 5, 2, 2, pal.bandana);
+        buf.px(2, headY + 7, pal.bandanaShade);
+        if (!isFront) buf.rect(4, headY + 4, 8, 5, pal.headMain);
+      } else if (type === 'huntress') {
+        buf.rect(5, headY, 6, 1, pal.hairHi);
+        buf.rect(4, headY + 1, 8, 3, pal.hairMain);
+        buf.rect(3, headY + 2, 1, 8, pal.hairMain);
+        buf.rect(12, headY + 2, 1, 8, pal.hairMain);
+        buf.rect(3, headY + 8, 2, 3, pal.hairShade);
+        buf.rect(11, headY + 8, 2, 3, pal.hairShade);
+        if (isFront) {
+          buf.px(5, headY + 4, pal.hairMain);
+          buf.px(7, headY + 4, pal.hairMain);
+          buf.px(10, headY + 4, pal.hairMain);
+        } else {
+          buf.rect(4, headY + 2, 8, 9, pal.hairMain);
+          buf.rect(5, headY + 9, 6, 2, pal.hairShade);
+        }
+      } else if (type === 'nomad') {
+        buf.rect(5, headY, 6, 1, pal.hoodHi);
+        buf.rect(4, headY + 1, 8, 2, pal.hoodMain);
+        buf.rect(3, headY + 2, 1, 7, pal.hoodMain);
+        buf.rect(12, headY + 2, 1, 7, pal.hoodMain);
+        if (!isFront) {
+          buf.rect(4, headY + 2, 8, 7, pal.hoodMain);
+          buf.rect(5, headY + 7, 6, 2, pal.hoodShade);
+        }
+      } else if (type === 'android') {
+        buf.rect(5, headY, 6, 1, pal.headHi);
+        buf.rect(4, headY + 1, 8, 2, pal.headMain);
+        buf.rect(7, headY + 3, 2, 1, pal.headMain);
+        buf.rect(3, headY + 3, 1, 4, pal.headShade);
+        buf.rect(12, headY + 3, 1, 4, pal.headShade);
+        buf.px(4, headY + 8, pal.headShade);
+        buf.px(11, headY + 8, pal.headShade);
+        if (!isFront) {
+          buf.rect(4, headY + 2, 8, 7, pal.headMain);
+          buf.rect(6, headY + 4, 4, 3, pal.headShade);
+        }
+      }
+
+      buf.rect(5, bodyY, 6, 6, pal.torsoMain);
+      buf.rect(5, bodyY + 4, 6, 2, pal.pantsMain);
+
+      if (type === 'soldier') {
+        buf.rect(6, bodyY + 1, 4, 2, pal.torsoHi);
+        buf.rect(5, bodyY + 3, 6, 1, pal.torsoShade);
+      } else if (type === 'scientist') {
+        if (isFront) {
+          buf.rect(7, bodyY, 2, 5, pal.shirtInner);
+          buf.rect(5, bodyY, 2, 5, pal.torsoMain);
+          buf.rect(9, bodyY, 2, 5, pal.torsoMain);
+          buf.px(9, bodyY + 2, pal.glassLens);
+        } else {
+          buf.rect(5, bodyY, 6, 5, pal.torsoMain);
+        }
+      } else if (type === 'mercenary') {
+        buf.rect(5, bodyY, 6, 2, pal.bandana);
+        buf.rect(6, bodyY + 2, 4, 1, pal.bandanaShade);
+        buf.rect(5, bodyY + 3, 6, 2, pal.torsoMain);
+      } else if (type === 'huntress') {
+        buf.rect(6, bodyY, 4, 2, pal.hairMain);
+        buf.rect(5, bodyY + 2, 6, 2, pal.torsoMain);
+        buf.rect(5, bodyY + 4, 6, 1, pal.torsoShade);
+      } else if (type === 'nomad') {
+        buf.rect(5, bodyY, 6, 4, pal.hoodMain);
+        buf.rect(6, bodyY + 1, 4, 2, pal.tunicAccent);
+        buf.rect(5, bodyY + 3, 6, 1, pal.hoodShade);
+      } else if (type === 'android') {
+        buf.rect(5, bodyY, 6, 4, pal.headMain);
+        buf.rect(7, bodyY + 1, 2, 2, pal.eyeColor);
+        buf.rect(5, bodyY + 3, 6, 1, pal.headShade);
+      }
+
+      buf.rect(3, bodyY + 1 + leftArmY, 2, 3, pal.armMain);
+      buf.rect(3, bodyY + 4 + leftArmY, 2, 1, pal.handColor);
+      buf.rect(11, bodyY + 1 + rightArmY, 2, 2, pal.armMain);
+
+      buf.rect(5, legY + leftLegY, 2, 3 - Math.max(0, leftLegY), pal.pantsMain);
+      buf.rect(5, legY + 2, 2, 1, pal.bootColor);
+      buf.rect(9, legY + rightLegY, 2, 3 - Math.max(0, rightLegY), pal.pantsMain);
+      buf.rect(9, legY + 2, 2, 1, pal.bootColor);
+    } else {
+      buf.rect(5, headY + 1, 6, 1, pal.headHi);
+      buf.rect(4, headY + 2, 8, 6, pal.headMain);
+      buf.rect(5, headY + 8, 6, 1, pal.headShade);
+
+      if (type === 'soldier') {
+        buf.rect(9, headY + 6, 3, 2, pal.skinMain);
+        buf.rect(8, headY + 4, 4, 2, pal.visorBright);
+        buf.rect(4, headY + 1, 8, 3, pal.headMain);
+        buf.rect(4, headY + 3, 4, 4, pal.headShade);
+      } else if (type === 'scientist') {
+        buf.rect(6, headY + 3, 6, 5, pal.skinMain);
+        buf.rect(9, headY + 4, 3, 3, pal.glassFrame);
+        buf.rect(10, headY + 5, 2, 2, pal.glassLens);
+        buf.rect(4, headY + 1, 7, 3, pal.hairMain);
+        buf.rect(4, headY + 3, 3, 5, pal.hairMain);
+      } else if (type === 'mercenary') {
+        buf.rect(8, headY + 4, 4, 2, pal.skinMain);
+        buf.rect(10, headY + 4, 2, 2, pal.eyeColor);
+        buf.rect(7, headY + 6, 5, 3, pal.maskMain);
+        buf.rect(4, headY + 2, 8, 2, pal.bandana);
+        buf.rect(2, headY + 4, 2, 3, pal.bandana);
+      } else if (type === 'huntress') {
+        buf.rect(8, headY + 4, 4, 4, pal.skinMain);
+        buf.rect(10, headY + 5, 2, 2, pal.eyeColor);
+        buf.rect(4, headY + 1, 7, 3, pal.hairMain);
+        buf.rect(3, headY + 2, 5, 9, pal.hairMain);
+      } else if (type === 'nomad') {
+        buf.rect(8, headY + 3, 4, 3, pal.skinMain);
+        buf.rect(10, headY + 4, 2, 2, pal.eyeColor);
+        buf.rect(7, headY + 6, 5, 3, pal.scarfMain);
+        buf.rect(4, headY + 1, 7, 3, pal.hoodMain);
+        buf.rect(3, headY + 2, 4, 7, pal.hoodMain);
+      } else if (type === 'android') {
+        buf.rect(8, headY + 3, 4, 5, pal.faceDark);
+        buf.rect(10, headY + 5, 2, 2, pal.eyeColor);
+        buf.rect(4, headY + 1, 7, 2, pal.headMain);
+        buf.rect(4, headY + 3, 3, 5, pal.headShade);
+      }
+
+      buf.rect(6, bodyY, 4, 6, pal.torsoMain);
+      buf.rect(6, bodyY + 4, 4, 2, pal.pantsMain);
+      if (type === 'mercenary') buf.rect(6, bodyY, 4, 2, pal.bandana);
+      if (type === 'nomad') buf.rect(6, bodyY, 4, 4, pal.hoodMain);
+      if (type === 'android') buf.rect(6, bodyY, 4, 4, pal.headMain);
+
+      if (sideStride === 0) {
+        buf.rect(7, legY, 2, 3, pal.pantsMain);
+        buf.rect(7, legY + 2, 2, 1, pal.bootColor);
+      } else {
+        buf.rect(7 - Math.sign(sideStride), legY, 2, 3, pal.torsoShade);
+        buf.rect(7 + sideStride, legY - 1, 2, 3, pal.pantsMain);
+        buf.rect(7 + sideStride, legY + 1, 2, 1, pal.bootColor);
+      }
+    }
+
+    if (shouldMirror) buf.mirrorH();
+    buf.applyOutline("#090d16");
+    return buf.grid;
+  }
+
+  const sheetCanvas = document.createElement('canvas');
+  sheetCanvas.width = CFG.w * 6;
+  sheetCanvas.height = CFG.h * 12;
+  const sCtx = sheetCanvas.getContext('2d');
+
+  [
+    { id: 'idle', rowOff: 0 },
+    { id: 'walk', rowOff: 4 },
+    { id: 'run',  rowOff: 8 }
+  ].forEach(st => {
+    for (let dir = 0; dir < 4; dir++) {
+      for (let f = 0; f < 6; f++) {
+        const grid = renderFrame(st.id, dir, f);
+        for (let y = 0; y < CFG.h; y++) {
+          for (let x = 0; x < CFG.w; x++) {
+            if (grid[y][x]) {
+              sCtx.fillStyle = grid[y][x];
+              sCtx.fillRect(f * CFG.w + x, (st.rowOff + dir) * CFG.h + y, 1, 1);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  const DIR_MAP = { frente: 0, direita: 1, esquerda: 2, costas: 3, 0: 0, 1: 1, 2: 2, 3: 3 };
+  const ROW_MAP = { parado: 0, idle: 0, andando: 4, walk: 4, correndo: 8, run: 8 };
+
+  function desenhar(ctx, estado, direcao, quadro, x, y, escala = 2) {
+    const rowBase = ROW_MAP[estado] ?? 0;
+    const dirIdx = DIR_MAP[direcao] ?? 0;
+    const sx = (quadro % 6) * CFG.w;
+    const sy = (rowBase + dirIdx) * CFG.h;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sheetCanvas, sx, sy, CFG.w, CFG.h, Math.round(x), Math.round(y), CFG.w * escala, CFG.h * escala);
+  }
+
+  return { config: CFG, sheetCanvas, desenhar };
+}
+
+/* ============================================================================
+   3. CATÁLOGOS COMPLETOS (6 PERSONAGENS, 5 MAPAS, 16 ARMAS, 16 PODERES,
+      16 ROBÔS, 16 MÁQUINAS, 16 ESTRUTURAS)
+   ============================================================================ */
+const CHAR_LIST = [
+  {
+    id: 'soldado', name: 'SOLDADO', role: 'Blindagem tática +15% HP', cost: 0,
+    hp: 130, speed: 98, dmg: 1.05, handCol: '#e2e8f0', armCol: '#1e293b',
+    lore: 'Veterano da Divisão de Quarentena. Treinado para segurar perímetros infestados com armadura balística leve.',
+    sprite: criarPersonagem({
+      type: 'soldier',
+      pal: {
+        headMain: "#1e293b", headHi: "#334155", headShade: "#0f172a",
+        skinMain: "#f5b895", skinShade: "#d9926c",
+        visorBright: "#0ea5e9", visorDark: "#0369a1",
+        torsoMain: "#1e293b", torsoHi: "#475569", torsoShade: "#0f172a",
+        armMain: "#1e293b", handColor: "#e2e8f0",
+        pantsMain: "#1e293b", bootColor: "#0f172a"
+      }
+    })
+  },
+  {
+    id: 'cientista', name: 'CIENTISTA', role: 'XP +20% e Cura Extra', cost: 600,
+    hp: 105, speed: 102, dmg: 1.0, handCol: '#f5b895', armCol: '#f8fafc',
+    lore: 'Ex-pesquisador do Laboratório Subterrâneo. Converte amostras mutagênicas em energia tática.',
+    sprite: criarPersonagem({
+      type: 'scientist',
+      pal: {
+        headMain: "#f5b895", headHi: "#ffd1b3", headShade: "#d9926c",
+        skinMain: "#f5b895", skinShade: "#d9926c",
+        hairMain: "#5c2d16", hairShade: "#3b1b0c",
+        glassFrame: "#1e293b", glassLens: "#0ea5e9",
+        torsoMain: "#f8fafc", torsoShade: "#cbd5e1", shirtInner: "#0284c7",
+        armMain: "#f8fafc", handColor: "#f5b895",
+        pantsMain: "#1e293b", bootColor: "#451a03"
+      }
+    })
+  },
+  {
+    id: 'mercenario', name: 'MERCENÁRIO', role: 'Crítico +20% e Veloz', cost: 1100,
+    hp: 115, speed: 108, dmg: 1.18, handCol: '#f5b895', armCol: '#44403c',
+    lore: 'Caçador de recompensas das ruínas urbanas. Especialista em emboscadas e disparos letais.',
+    sprite: criarPersonagem({
+      type: 'mercenary',
+      pal: {
+        headMain: "#27272a", headHi: "#3f3f46", headShade: "#18181b",
+        skinMain: "#f5b895", eyeColor: "#6d28d9",
+        bandana: "#b91c1c", bandanaShade: "#7f1d1d",
+        maskMain: "#27272a",
+        torsoMain: "#44403c", torsoShade: "#292524",
+        armMain: "#44403c", handColor: "#f5b895",
+        pantsMain: "#292524", bootColor: "#1c1917"
+      }
+    })
+  },
+  {
+    id: 'cacadora', name: 'CAÇADORA', role: 'Cadência +18% e Agilidade', cost: 1600,
+    hp: 110, speed: 112, dmg: 1.15, handCol: '#f5b895', armCol: '#334155',
+    lore: 'Rastreadora das florestas contaminadas. Seus reflexos permitem atirar em movimento sem perder precisão.',
+    sprite: criarPersonagem({
+      type: 'huntress',
+      pal: {
+        headMain: "#f5b895", headHi: "#ffd1b3", headShade: "#d9926c",
+        skinMain: "#f5b895", skinShade: "#d9926c",
+        hairMain: "#581c87", hairHi: "#7e22ce", hairShade: "#3b0764",
+        eyeColor: "#4c1d95",
+        torsoMain: "#334155", torsoShade: "#1e293b",
+        armMain: "#334155", handColor: "#f5b895",
+        pantsMain: "#1e293b", bootColor: "#581c87"
+      }
+    })
+  },
+  {
+    id: 'nomade', name: 'NÔMADE', role: 'Sucata +30% e Resistência', cost: 2200,
+    hp: 125, speed: 105, dmg: 1.12, handCol: '#d97706', armCol: '#a89882',
+    lore: 'Sobrevivente das zonas áridas radioativas. Sabe reaproveitar cada peça metálica para construir defesas.',
+    sprite: criarPersonagem({
+      type: 'nomad',
+      pal: {
+        headMain: "#d6c7b2", headHi: "#ede4d3", headShade: "#a89882",
+        skinMain: "#b45309", eyeColor: "#0284c7",
+        hoodMain: "#d6c7b2", hoodHi: "#ede4d3", hoodShade: "#a89882",
+        scarfMain: "#ea580c", scarfShade: "#9a3412",
+        torsoMain: "#a89882", torsoShade: "#786b59", tunicAccent: "#1e3a8a",
+        armMain: "#a89882", handColor: "#d97706",
+        pantsMain: "#57534e", bootColor: "#292524"
+      }
+    })
+  },
+  {
+    id: 'androide', name: 'ANDROIDE', role: 'Chassi blindado +25% dano', cost: 3000,
+    hp: 145, speed: 106, dmg: 1.25, handCol: '#94a3b8', armCol: '#cbd5e1',
+    lore: 'Unidade autônoma série Ômega reativada após o colapso. Imune ao medo e programada para erradicar hordas.',
+    sprite: criarPersonagem({
+      type: 'android',
+      pal: {
+        headMain: "#f1f5f9", headHi: "#ffffff", headShade: "#94a3b8",
+        faceDark: "#0f172a", eyeColor: "#06b6d4",
+        torsoMain: "#f1f5f9", torsoShade: "#64748b",
+        armMain: "#cbd5e1", handColor: "#94a3b8",
+        pantsMain: "#cbd5e1", bootColor: "#334155"
+      }
+    })
+  }
+];
+const CHARS = Object.fromEntries(CHAR_LIST.map(c => [c.id, c]));
+
+const MAPS = [
+  { id: 0, name: 'FLORESTA CONTAMINADA', sub: 'Esporos Tóxicos', bg1: '#1a2e1a', bg2: '#142414', accent: '#4ade80', road: '#262b26', weather: 'spores' },
+  { id: 1, name: 'RUÍNAS DE METRÓPOLE', sub: 'Asfalto Destruído', bg1: '#1e222b', bg2: '#171a21', accent: '#94a3b8', road: '#111318', weather: 'ash' },
+  { id: 2, name: 'ZONA NUCLEAR', sub: 'Radiação Crítica', bg1: '#232615', bg2: '#1a1c0f', accent: '#a3e635', road: '#27272a', weather: 'rad' },
+  { id: 3, name: 'BUNKER ÁRTICO DESTRUÍDO', sub: 'Nevasca Ácida', bg1: '#1b2a38', bg2: '#15222e', accent: '#38bdf8', road: '#2c3e50', weather: 'snow' },
+  { id: 4, name: 'CRATERA INFERNAL', sub: 'Fissuras de Magma', bg1: '#261412', bg2: '#1c0e0c', accent: '#f97316', road: '#181010', weather: 'embers' }
+];
+
+// 16 ARMAS
+const WEAPON_LIST = [
+  { id: 'pistol', name: 'PISTOLA', cost: 0, dmg: 18, cd: 0.42, speed: 340, pellets: 1, spread: 0.04, pierce: 1, col: '#facc15', sz: 3, desc: 'Arma tática padrão confiável.' },
+  { id: 'revolver', name: 'REVÓLVER .44', cost: 600, dmg: 38, cd: 0.62, speed: 380, pellets: 1, spread: 0.02, pierce: 2, col: '#fde047', sz: 4, desc: 'Alto impacto que perfura 2 zumbis.' },
+  { id: 'smg', name: 'SMG', cost: 1200, dmg: 12, cd: 0.16, speed: 360, pellets: 1, spread: 0.14, pierce: 1, col: '#38bdf8', sz: 3, desc: 'Cadência de tiro altíssima.' },
+  { id: 'shotgun', name: 'ESCOPETA', cost: 2000, dmg: 15, cd: 0.78, speed: 310, pellets: 5, spread: 0.28, pierce: 1, col: '#fb923c', sz: 3, desc: 'Dispara 5 projéteis em leque.' },
+  { id: 'crossbow', name: 'BESTA TÁTICA', cost: 3000, dmg: 52, cd: 0.68, speed: 420, pellets: 1, spread: 0.01, pierce: 4, col: '#a855f7', sz: 4, desc: 'Virotes pesados que atravessam filas.' },
+  { id: 'rifle', name: 'RIFLE DE ASSALTO', cost: 4500, dmg: 24, cd: 0.22, speed: 410, pellets: 1, spread: 0.06, pierce: 2, col: '#60a5fa', sz: 3, desc: 'Equilíbrio perfeito de dano e cadência.' },
+  { id: 'flamethrower', name: 'LANÇA-CHAMAS', cost: 6500, dmg: 11, cd: 0.09, speed: 220, pellets: 2, spread: 0.26, pierce: 3, col: '#f97316', sz: 5, life: 0.45, desc: 'Jato contínuo de fogo incendiário.' },
+  { id: 'laser', name: 'RIFLE LASER', cost: 9000, dmg: 34, cd: 0.28, speed: 520, pellets: 1, spread: 0.01, pierce: 4, col: '#22d3ee', sz: 3, desc: 'Feixe de luz de alta velocidade.' },
+  { id: 'autoshotgun', name: 'ESCOPETA AUTO', cost: 12000, dmg: 18, cd: 0.44, speed: 330, pellets: 6, spread: 0.30, pierce: 2, col: '#f87171', sz: 3, desc: 'Rajadas devastadoras a curta distância.' },
+  { id: 'sniper', name: 'SNIPER .50', cost: 16000, dmg: 135, cd: 1.05, speed: 600, pellets: 1, spread: 0.0, pierce: 8, col: '#fef08a', sz: 4, desc: 'Perfura até 8 inimigos em linha reta.' },
+  { id: 'plasma', name: 'CANHÃO PLASMA', cost: 21000, dmg: 58, cd: 0.38, speed: 340, pellets: 1, spread: 0.04, pierce: 2, col: '#34d399', sz: 6, splash: 38, desc: 'Esferas de plasma com explosão em área.' },
+  { id: 'rocket', name: 'LANÇA-MÍSSEIS', cost: 27000, dmg: 95, cd: 0.85, speed: 310, pellets: 1, spread: 0.05, pierce: 1, col: '#ef4444', sz: 5, splash: 58, desc: 'Mísseis explosivos de alto impacto.' },
+  { id: 'minigun', name: 'MINIGUN', cost: 34000, dmg: 19, cd: 0.09, speed: 430, pellets: 2, spread: 0.18, pierce: 2, col: '#facc15', sz: 3, desc: 'Chuva incessante de balas pesadas.' },
+  { id: 'teslagun', name: 'ARMA TESLA', cost: 42000, dmg: 46, cd: 0.32, speed: 460, pellets: 3, spread: 0.22, pierce: 4, col: '#38bdf8', sz: 4, desc: 'Arcos elétricos múltiplos.' },
+  { id: 'railgun', name: 'RAILGUN', cost: 52000, dmg: 180, cd: 0.72, speed: 680, pellets: 1, spread: 0.0, pierce: 12, col: '#06b6d4', sz: 5, splash: 30, desc: 'Disparo eletromagnético perfurante.' },
+  { id: 'omega', name: 'DESTRUIDOR ÔMEGA', cost: 65000, dmg: 110, cd: 0.26, speed: 480, pellets: 4, spread: 0.16, pierce: 6, col: '#e879f9', sz: 5, splash: 45, desc: 'Tecnologia final do apocalipse.' }
+];
+const WEAPONS = Object.fromEntries(WEAPON_LIST.map(w => [w.id, w]));
+
+// 16 PODERES (ATÉ 3 EQUIPADOS)
+const POWER_LIST = [
+  { id: 'shield', name: 'ESCUDO ORBITAL', cost: 350, col: '#38bdf8', desc: 'Esferas orbitais que bloqueiam tiros inimigos.' },
+  { id: 'saw', name: 'LÂMINAS GIRATÓRIAS', cost: 550, col: '#e2e8f0', desc: 'Serras circulares que cortam zumbis próximos.' },
+  { id: 'fireaura', name: 'AURA INFERNAL', cost: 800, col: '#f97316', desc: 'Queima continuamente todos os inimigos ao redor.' },
+  { id: 'frost', name: 'CAMPO CRIOGÊNICO', cost: 1050, col: '#67e8f9', desc: 'Congela e reduz em 45% a velocidade dos zumbis.' },
+  { id: 'lightning', name: 'TEMPESTADE DE RAIOS', cost: 1350, col: '#facc15', desc: 'Raios caem periodicamente sobre hordas próximas.' },
+  { id: 'sonic', name: 'NOVA SÔNICA', cost: 1700, col: '#a855f7', desc: 'Pulso de choque que empurra e atordoa inimigos.' },
+  { id: 'vamp', name: 'DRENO SANGUÍNEO', cost: 2100, col: '#ef4444', desc: 'Abates acumulam +2 HP na reserva de cura.' },
+  { id: 'void', name: 'SINGULARIDADE', cost: 2600, col: '#818cf8', desc: 'Buraco negro que puxa e esmaga zumbis.' },
+  { id: 'meteor', name: 'CHUVA DE METEOROS', cost: 3100, col: '#fb923c', desc: 'Impactos meteóricos devastadores em área.' },
+  { id: 'toxic', name: 'NUVEM TÓXICA', cost: 3600, col: '#84cc16', desc: 'Gás corrosivo que derrete armaduras mutantes.' },
+  { id: 'missiles', name: 'MÍSSEIS TELEGUIADOS', cost: 4200, col: '#f43f5e', desc: 'Dispara micromísseis rastreadores automáticos.' },
+  { id: 'sentinel', name: 'SENTINELA ARCANO', cost: 4800, col: '#22d3ee', desc: 'Cristal flutuante que dispara lasers rápidos.' },
+  { id: 'thorns', name: 'ARMADURA DE ESPINHOS', cost: 5500, col: '#cbd5e1', desc: 'Reflete 150% de dano ao sofrer contato.' },
+  { id: 'chrono', name: 'DISTORÇÃO TEMPORAL', cost: 6300, col: '#c084fc', desc: 'Desacelera projéteis inimigos em 50%.' },
+  { id: 'demon', name: 'RAIO SOLAR', cost: 7400, col: '#fde047', desc: 'Feixe orbital contínuo incinerador.' },
+  { id: 'xpp', name: 'JUÍZO FINAL', cost: 9000, col: '#ec4899', desc: 'Onda apocalíptica periódica de destruição total.' }
+];
+const POWERS = Object.fromEntries(POWER_LIST.map(p => [p.id, p]));
+
+// 16 ROBÔS ALIADOS
+const ROBOT_LIST = [
+  { id: 'vanguard', name: 'DRONE VANGUARDA', cost: 300, hp: 140, dmg: 14, cd: 0.65, role: 'Intercepta zumbis na linha de frente.', col: '#38bdf8' },
+  { id: 'medico', name: 'ROBÔ MÉDICO', cost: 500, hp: 120, dmg: 8, cd: 1.1, role: 'Gera +10 HP na cura acumulada a cada 5 min.', col: '#4ade80' },
+  { id: 'collector', name: 'DRONE COLETOR', cost: 700, hp: 110, dmg: 10, cd: 0.9, role: 'Busca moedas e XP espalhados pelo mapa.', col: '#facc15' },
+  { id: 'sniperbot', name: 'BOT SNIPER', cost: 1000, hp: 100, dmg: 45, cd: 1.35, role: 'Mantém distância e abate alvos prioritários.', col: '#f472b6' },
+  { id: 'aegis', name: 'ESCUDEIRO ÉGIDE', cost: 1300, hp: 240, dmg: 12, cd: 0.85, role: 'Tanque blindado que absorve projéteis.', col: '#94a3b8' },
+  { id: 'nano', name: 'ROBÔ ENGENHEIRO', cost: 1650, hp: 130, dmg: 14, cd: 0.8, role: 'Repara estruturas e aliados feridos.', col: '#fb923c' },
+  { id: 'laserbot', name: 'TORRETA DRONE', cost: 2050, hp: 135, dmg: 24, cd: 0.45, role: 'Dispara feixes laser de alta cadência.', col: '#22d3ee' },
+  { id: 'bomber', name: 'DRONE BOMBARDEIRO', cost: 2500, hp: 145, dmg: 42, cd: 1.25, role: 'Lança granadas explosivas nas hordas.', col: '#ef4444' },
+  { id: 'cryobot', name: 'DRONE CRIOGÊNICO', cost: 3000, hp: 140, dmg: 18, cd: 0.6, role: 'Dispara raios congelantes que lentificam.', col: '#67e8f9' },
+  { id: 'pyrobot', name: 'DRONE INCENDIÁRIO', cost: 3500, hp: 150, dmg: 16, cd: 0.35, role: 'Queima grupos próximos com chamas.', col: '#f97316' },
+  { id: 'teslabot', name: 'DRONE TESLA', cost: 4100, hp: 155, dmg: 30, cd: 0.55, role: 'Dispara descargas elétricas em cadeia.', col: '#60a5fa' },
+  { id: 'vampbot', name: 'MECHA BERSERKER', cost: 4800, hp: 220, dmg: 38, cd: 0.48, role: 'Avança ferozmente e regenera ao abater.', col: '#dc2626' },
+  { id: 'hacker', name: 'DRONE HACKER', cost: 5600, hp: 140, dmg: 22, cd: 0.7, role: 'Atordoa mutantes e aumenta drop de sucata.', col: '#a855f7' },
+  { id: 'valkyrie', name: 'VALQUÍRIA AÉREA', cost: 6500, hp: 175, dmg: 36, cd: 0.42, role: 'Unidade de elite com rajadas duplas.', col: '#fde047' },
+  { id: 'colossus', name: 'MINI-COLOSSO', cost: 7600, hp: 320, dmg: 55, cd: 0.75, role: 'Mecha pesado com canhão de impacto.', col: '#cbd5e1' },
+  { id: 'omegabot', name: 'DRONE ÔMEGA', cost: 9200, hp: 260, dmg: 65, cd: 0.38, role: 'Supremacia robótica de combate.', col: '#e879f9' }
+];
+const ROBOTS = Object.fromEntries(ROBOT_LIST.map(r => [r.id, r]));
+
+// 16 MÁQUINAS PASSIVAS
+const MACHINE_LIST = [
+  { id: 'magnet', name: 'IMÃ QUÂNTICO', cost: 350, desc: 'Puxa TODAS as moedas e XP de todo o mapa até você.' },
+  { id: 'armor', name: 'PLACA BALÍSTICA', cost: 500, desc: '+35 HP Máximo permanente em missão.' },
+  { id: 'rapid', name: 'GATILHO LEVE', cost: 700, desc: '+15% Cadência de disparo em todas as armas.' },
+  { id: 'sharp', name: 'MUNIÇÃO PERFURANTE', cost: 950, desc: '+18% Dano base permanente.' },
+  { id: 'swift', name: 'BOTAS TÁTICAS', cost: 1200, desc: '+12% Velocidade de movimento.' },
+  { id: 'greed', name: 'DETECTOR DE OURO', cost: 1500, desc: '+25% Moedas ganhas ao final da missão.' },
+  { id: 'scrapgen', name: 'RECICLADOR SUCATA', cost: 1850, desc: 'Inicia missão com +40 Sucata e +20% drop.' },
+  { id: 'nanorepair', name: 'NANORREPARO', cost: 2250, desc: 'Adiciona +5 HP na reserva de cura a cada minuto.' },
+  { id: 'critamp', name: 'MIRA LASER PRO', cost: 2700, desc: '+20% Chance de dano crítico (2x dano).' },
+  { id: 'thruster', name: 'PROPULSORES DASH', cost: 3200, desc: 'Reduz recarga do Dash em 35%.' },
+  { id: 'vital', name: 'NÚCLEO VITAL', cost: 3800, desc: '+60 HP Máximo extra.' },
+  { id: 'reactor', name: 'REATOR DE XP', cost: 4500, desc: '+25% Experiência ganha por orbe.' },
+  { id: 'generator', name: 'GERADOR DE ESCUDO', cost: 5300, desc: 'Reduz todo dano recebido em 15%.' },
+  { id: 'lucky', name: 'TREVO RADIOTIVO', cost: 6200, desc: 'Dobra chance de drops raros e cura.' },
+  { id: 'overclock', name: 'OVERCLOCK NEURAL', cost: 7400, desc: '+20% Dano e +10% Cadência.' },
+  { id: 'scope', name: 'CHIP DO APOCALIPSE', cost: 9000, desc: '+25% Dano, +15% Cadência e +10% Vel.' }
+];
+const MACHINES = Object.fromEntries(MACHINE_LIST.map(m => [m.id, m]));
+
+// 16 ESTRUTURAS DE CONSTRUÇÃO EM GRADE 32x32
+const BUILD_LIST = [
+  { id: 'wall', name: 'MURO', cost: 10, hp: 220, dmg: 0, cd: 0, range: 0, col: '#94a3b8' },
+  { id: 'turret', name: 'TORRETA', cost: 20, hp: 130, dmg: 22, cd: 0.45, range: 230, col: '#38bdf8' },
+  { id: 'medstation', name: 'EST. MÉDICA', cost: 25, hp: 120, dmg: 0, cd: 6.0, range: 90, col: '#4ade80' },
+  { id: 'tesla', name: 'BOBINA TESLA', cost: 30, hp: 140, dmg: 32, cd: 0.75, range: 170, col: '#60a5fa' },
+  { id: 'mortar', name: 'MORTEIRO', cost: 35, hp: 130, dmg: 65, cd: 1.4, range: 290, col: '#f97316' },
+  { id: 'shieldgen', name: 'GER. ESCUDO', cost: 35, hp: 160, dmg: 0, cd: 0, range: 120, col: '#22d3ee' },
+  { id: 'mine', name: 'MINA', cost: 15, hp: 40, dmg: 140, cd: 0, range: 45, col: '#ef4444' },
+  { id: 'cryotower', name: 'TORRE CRIO', cost: 30, hp: 135, dmg: 14, cd: 0.6, range: 180, col: '#67e8f9' },
+  { id: 'flametower', name: 'LANÇA-FOGO', cost: 35, hp: 145, dmg: 18, cd: 0.2, range: 130, col: '#fb923c' },
+  { id: 'bunker', name: 'BUNKER', cost: 40, hp: 450, dmg: 18, cd: 0.65, range: 210, col: '#64748b' },
+  { id: 'snipertower', name: 'NINHO SNIPER', cost: 45, hp: 120, dmg: 110, cd: 1.5, range: 360, col: '#facc15' },
+  { id: 'lasertower', name: 'TORRE LASER', cost: 50, hp: 150, dmg: 42, cd: 0.35, range: 260, col: '#06b6d4' },
+  { id: 'magnetpylon', name: 'PILAR IMÃ', cost: 30, hp: 140, dmg: 0, cd: 0, range: 260, col: '#fde047' },
+  { id: 'emptower', name: 'TORRE PEM', cost: 45, hp: 145, dmg: 25, cd: 1.8, range: 200, col: '#a855f7' },
+  { id: 'railcannon', name: 'CANHÃO RAIL', cost: 65, hp: 170, dmg: 165, cd: 1.3, range: 380, col: '#3b82f6' },
+  { id: 'omegaobelisk', name: 'OBELISCO ÔMEGA', cost: 85, hp: 300, dmg: 95, cd: 0.4, range: 320, col: '#e879f9' }
+];
+const BUILDS = Object.fromEntries(BUILD_LIST.map(b => [b.id, b]));
+
+/* ============================================================================
+   4. GERADOR DE SPRITES PIXEL ART (ZUMBIS, BOSSES, ARMAS, ROBÔS, ESTRUTURAS)
+   ============================================================================ */
+const SPR_CACHE = {};
+
+function makeSpr(w, h, drawFn) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  drawFn(g);
+  return c;
+}
+
+function getWeaponSpr(id) {
+  if (SPR_CACHE['wp_' + id]) return SPR_CACHE['wp_' + id];
+  const wp = WEAPONS[id] || WEAPONS.pistol;
+  return SPR_CACHE['wp_' + id] = makeSpr(16, 10, g => {
+    g.fillStyle = '#090d16';
+    g.fillRect(1, 2, 13, 6);
+    g.fillStyle = '#475569';
+    g.fillRect(2, 3, 11, 3);
+    g.fillStyle = '#1e293b';
+    g.fillRect(2, 5, 3, 3);
+    g.fillStyle = wp.col;
+    g.fillRect(6, 3, 6, 2);
+    g.fillRect(12, 3, 2, 2);
+  });
+}
+
+function getRobotSpr(id) {
+  if (SPR_CACHE['rb_' + id]) return SPR_CACHE['rb_' + id];
+  const rb = ROBOTS[id] || ROBOTS.vanguard;
+  return SPR_CACHE['rb_' + id] = makeSpr(16, 16, g => {
+    g.fillStyle = '#090d16';
+    g.fillRect(3, 2, 10, 11);
+    g.fillRect(1, 5, 2, 5);
+    g.fillRect(13, 5, 2, 5);
+    g.fillStyle = '#334155';
+    g.fillRect(4, 3, 8, 9);
+    g.fillStyle = rb.col;
+    g.fillRect(5, 4, 6, 3);
+    g.fillStyle = '#0f172a';
+    g.fillRect(6, 5, 1, 1);
+    g.fillRect(9, 5, 1, 1);
+    g.fillStyle = rb.col;
+    g.fillRect(6, 9, 4, 2);
+  });
+}
+
+function getEnemySpr(type, bossKind = 0) {
+  const key = 'en_' + type + '_' + bossKind;
+  if (SPR_CACHE[key]) return SPR_CACHE[key];
+
+  if (type === 'boss') {
+    return SPR_CACHE[key] = makeSpr(32, 32, g => {
+      const cols = [
+        { skin: '#4d7c0f', armor: '#334155', eye: '#ef4444' },
+        { skin: '#15803d', armor: '#581c87', eye: '#facc15' },
+        { skin: '#312e81', armor: '#1e1b4b', eye: '#38bdf8' },
+        { skin: '#7f1d1d', armor: '#450a0a', eye: '#fb923c' }
+      ][bossKind % 4];
+      g.fillStyle = '#090d16';
+      g.fillRect(5, 2, 22, 27);
+      g.fillRect(2, 9, 4, 15);
+      g.fillRect(26, 9, 4, 15);
+      g.fillStyle = cols.skin;
+      g.fillRect(8, 3, 16, 9);
+      if (bossKind === 1) {
+        g.fillRect(3, 4, 6, 6);
+        g.fillRect(23, 4, 6, 6);
+      }
+      g.fillStyle = cols.eye;
+      g.fillRect(10, 6, 3, 2);
+      g.fillRect(19, 6, 3, 2);
+      g.fillStyle = cols.armor;
+      g.fillRect(6, 12, 20, 12);
+      g.fillStyle = cols.eye;
+      g.fillRect(13, 15, 6, 4);
+      g.fillStyle = '#1e293b';
+      g.fillRect(8, 24, 6, 5);
+      g.fillRect(18, 24, 6, 5);
+    });
+  }
+
+  return SPR_CACHE[key] = makeSpr(16, 20, g => {
+    g.fillStyle = '#090d16';
+    g.fillRect(3, 1, 10, 18);
+    g.fillRect(1, 8, 14, 4);
+
+    const skin = type === 'runner' ? '#65a30d' : (type === 'tank' ? '#3f6212' : (type === 'shooter' ? '#4d7c0f' : (type === 'exploder' ? '#b91c1c' : '#84cc16')));
+    const cloth = type === 'tank' ? '#475569' : (type === 'shooter' ? '#365314' : (type === 'exploder' ? '#f97316' : '#334155'));
+
+    g.fillStyle = skin;
+    g.fillRect(4, 2, 8, 6);
+    g.fillStyle = '#ef4444';
+    g.fillRect(5, 4, 2, 2);
+    g.fillRect(9, 4, 2, 2);
+
+    g.fillStyle = cloth;
+    g.fillRect(4, 8, 8, 6);
+    if (type === 'tank') {
+      g.fillStyle = '#94a3b8';
+      g.fillRect(5, 9, 6, 3);
+    } else if (type === 'shooter') {
+      g.fillStyle = '#a3e635';
+      g.fillRect(6, 9, 4, 4);
+    } else if (type === 'exploder') {
+      g.fillStyle = '#facc15';
+      g.fillRect(6, 9, 4, 4);
+    }
+
+    g.fillStyle = skin;
+    g.fillRect(2, 9, 2, 3);
+    g.fillRect(12, 9, 2, 3);
+    g.fillStyle = '#1e293b';
+    g.fillRect(5, 14, 2, 4);
+    g.fillRect(9, 14, 2, 4);
+  });
+}
+
+function getBuildSpr(id) {
+  if (SPR_CACHE['bd_' + id]) return SPR_CACHE['bd_' + id];
+  const bd = BUILDS[id] || BUILDS.wall;
+  return SPR_CACHE['bd_' + id] = makeSpr(16, 16, g => {
+    g.fillStyle = '#090d16';
+    g.fillRect(2, 2, 12, 12);
+    g.fillStyle = '#334155';
+    g.fillRect(3, 3, 10, 10);
+    g.fillStyle = bd.col;
+    g.fillRect(5, 5, 6, 6);
+  });
+}
+
+/* ============================================================================
+   5. PERSISTÊNCIA (AUTO-SAVE REDUNDANTE, MISSÕES DIÁRIAS & BESTIÁRIO)
+   ============================================================================ */
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+function makeDailyState() {
+  return {
+    date: todayKey(),
+    chestClaimed: false,
+    tasks: [
+      { id: 'kills', title: 'EXTERMÍNIO ZUMBI', desc: 'Elimine 150 infectados em missões.', prog: 0, goal: 150, reward: 150, claimed: false },
+      { id: 'survive', title: 'SOBREVIVENTE NATO', desc: 'Sobreviva por 180s em combate.', prog: 0, goal: 180, reward: 200, claimed: false },
+      { id: 'builds', title: 'ENGENHEIRO TÁTICO', desc: 'Construa 4 defesas no mapa.', prog: 0, goal: 4, reward: 120, claimed: false }
+    ]
+  };
+}
+
+function defaultSave() {
+  return {
+    playerName: 'SOBREVIVENTE',
+    muted: false,
+    coins: 0,
+    ownedWeapons: ['pistol'],
+    equippedWeapon: 'pistol',
+    ownedPowers: [],
+    equippedPowers: [],
+    ownedSquad: [],
+    equippedSquad: [],
+    ownedRobots: [],
+    equippedRobots: [],
+    ownedMachines: [],
+    selectedMap: 0,
+    selectedChar: 'soldado',
+    ownedChars: ['soldado'],
+    charLevels: {},
+    bestiary: {},
+    claimedAch: [],
+    stats: { totalKills: 0, totalTime: 0, bestTime: 0, totalCoins: 0, totalBuilds: 0, totalAirdrops: 0 },
+    friendRanks: [],
+    lobbyCfg: { fire: true, trees: true, stars: true, sky: 0, ground: 0 },
+    daily: makeDailyState()
+  };
+}
+
+const CHAR_MIGRATE = { kael: 'soldado', vex: 'mercenario', lyra: 'cacadora', drake: 'nomade', nova: 'cientista', unit7: 'androide' };
+const POWER_MIGRATE = { demon: 'demon', xpp: 'xpp', saw: 'saw', void: 'void' };
+const ROBOT_MIGRATE = { medico: 'medico', vampbot: 'vampbot', teslabot: 'teslabot', nano: 'nano', mg: 'vanguard' };
+const MACHINE_MIGRATE = {
+  magnet: 'magnet', reactor: 'reactor', nanorepair: 'nanorepair', generator: 'generator',
+  thruster: 'thruster', critamp: 'critamp', overclock: 'overclock', scrapgen: 'scrapgen',
+  armor: 'armor', greed: 'greed', swift: 'swift', sharp: 'sharp',
+  vital: 'vital', rapid: 'rapid', lucky: 'lucky', scope: 'scope'
+};
+
+function sanitizeSave(raw) {
+  const s = Object.assign(defaultSave(), raw || {});
+  s.coins = Math.max(0, Number(s.coins) || 0);
+
+  s.ownedWeapons = [...new Set(['pistol', ...(s.ownedWeapons || []).filter(w => !!WEAPONS[w])])];
+  if (!WEAPONS[s.equippedWeapon] || !s.ownedWeapons.includes(s.equippedWeapon)) s.equippedWeapon = 'pistol';
+
+  const mapPow = id => POWER_MIGRATE[id] || id;
+  s.ownedPowers = [...new Set((s.ownedPowers || []).map(mapPow).filter(p => !!POWERS[p]))];
+  s.equippedPowers = [...new Set((s.equippedPowers || []).map(mapPow).filter(p => s.ownedPowers.includes(p)))].slice(0, 3);
+
+  const mapChar = id => CHAR_MIGRATE[id] || id;
+  s.ownedChars = [...new Set(['soldado', ...(s.ownedChars || []).map(mapChar).filter(c => !!CHARS[c])])];
+  s.selectedChar = mapChar(s.selectedChar);
+  if (!CHARS[s.selectedChar]) s.selectedChar = 'soldado';
+
+  const newLevels = {};
+  if (s.charLevels) {
+    for (const [k, v] of Object.entries(s.charLevels)) {
+      const mk = mapChar(k);
+      if (CHARS[mk]) newLevels[mk] = Math.max(newLevels[mk] || 1, Number(v) || 1);
+    }
+  }
+  s.charLevels = newLevels;
+
+  s.ownedSquad = [...new Set((s.ownedSquad || []).map(mapChar).filter(c => !!CHARS[c]))];
+  s.equippedSquad = [...new Set((s.equippedSquad || []).map(mapChar).filter(c => s.ownedSquad.includes(c)))].slice(0, 2);
+
+  const mapRob = id => ROBOT_MIGRATE[id] || id;
+  s.ownedRobots = [...new Set((s.ownedRobots || []).map(mapRob).filter(r => !!ROBOTS[r]))];
+  s.equippedRobots = [...new Set((s.equippedRobots || []).map(mapRob).filter(r => s.ownedRobots.includes(r)))].slice(0, 4);
+
+  const mapMac = id => MACHINE_MIGRATE[id] || id;
+  s.ownedMachines = [...new Set((s.ownedMachines || []).map(mapMac).filter(m => !!MACHINES[m]))];
+  s.selectedMap = clamp(Number(s.selectedMap) || 0, 0, MAPS.length - 1);
+  s.bestiary = (s.bestiary && typeof s.bestiary === 'object') ? s.bestiary : {};
+  s.claimedAch = Array.isArray(s.claimedAch) ? [...new Set(s.claimedAch)] : [];
+  s.stats = Object.assign({ totalKills: 0, totalTime: 0, bestTime: 0, totalCoins: 0, totalBuilds: 0, totalAirdrops: 0 }, s.stats || {});
+  s.friendRanks = Array.isArray(s.friendRanks) ? s.friendRanks : [];
+  s.playerName = (typeof s.playerName === 'string' && s.playerName.trim()) ? s.playerName.trim().slice(0, 14) : 'SOBREVIVENTE';
+  s.muted = !!s.muted;
+
+  if (!s.daily || s.daily.date !== todayKey()) {
+    s.daily = makeDailyState();
+  }
+  return s;
+}
+
+let gameSave = defaultSave();
+try {
+  const stored = localStorage.getItem(SAVE_KEY);
+  if (stored) {
+    gameSave = sanitizeSave(JSON.parse(stored));
+  } else if (window.name && window.name.startsWith('PSA_BACKUP:')) {
+    gameSave = sanitizeSave(JSON.parse(window.name.slice(11)));
+  }
+} catch (e) {}
+
+function saveGame(silent = false) {
+  try {
+    const json = JSON.stringify(gameSave);
+    localStorage.setItem(SAVE_KEY, json);
+    window.name = 'PSA_BACKUP:' + json;
+    const badge = document.getElementById('autoSaveBadge');
+    if (badge) {
+      badge.textContent = '💾 SALVO AGORA';
+      clearTimeout(badge._tid);
+      badge._tid = setTimeout(() => { badge.textContent = '💾 AUTO-SAVE ATIVO'; }, 1600);
+    }
+    if (!silent) showToast('PROGRESSO SALVO!');
+  } catch (e) {}
+}
+
+window.addEventListener('visibilitychange', () => {
+  if (typeof resetJoystick === 'function') resetJoystick();
+  if (document.visibilityState === 'hidden') {
+    if (typeof bankPendingCoins === 'function') bankPendingCoins();
+    saveGame(true);
+  }
+});
+window.addEventListener('pagehide', () => {
+  if (typeof resetJoystick === 'function') resetJoystick();
+  if (typeof bankPendingCoins === 'function') bankPendingCoins();
+  saveGame(true);
+});
+window.addEventListener('blur', () => {
+  if (typeof resetJoystick === 'function') resetJoystick();
+});
+
+function addDailyProgress(taskId, amount) {
+  if (!gameSave.daily || gameSave.daily.date !== todayKey()) gameSave.daily = makeDailyState();
+  const t = gameSave.daily.tasks.find(x => x.id === taskId);
+  if (t && !t.claimed) {
+    t.prog = Math.min(t.goal, t.prog + amount);
+  }
+}
+
+/* ============================================================================
+   6. CANVAS, CONTROLES MULTITOQUE & ANALÓGICO AUTODESBLOQUEÁVEL
+   ============================================================================ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas.getContext('2d');
+
+let W = window.innerWidth, H = window.innerHeight;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  ctx.imageSmoothingEnabled = false;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === 'Space' && gameState === 'playing') triggerDash();
+  if (e.key.toLowerCase() === 'e' && gameState === 'playing') triggerHeal();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+const joy = { active: false, id: null, sx: 0, sy: 0, cx: 0, cy: 0, dx: 0, dy: 0 };
+
+function resetJoystick() {
+  joy.active = false;
+  joy.id = null;
+  joy.dx = 0;
+  joy.dy = 0;
+}
+
+canvas.addEventListener('touchstart', e => {
+  AudioSys.init();
+  if (gameState !== 'playing') return;
+  for (const t of e.changedTouches) {
+    // Se há modo de construção aberto e o toque está no campo superior, tenta construir
+    if (buildModeOpen && t.clientY < H - 145 && t.clientY > 110) {
+      const wx = player.x + (t.clientX - W / 2);
+      const wy = player.y + (t.clientY - H / 2);
+      placeStructureAt(wx, wy);
+      continue;
+    }
+    // Se o toque antigo ficou preso, substitui imediatamente
+    const stillAlive = joy.active && Array.from(e.touches).some(at => at.identifier === joy.id);
+    if (!stillAlive) {
+      joy.active = true;
+      joy.id = t.identifier;
+      joy.sx = joy.cx = t.clientX;
+      joy.sy = joy.cy = t.clientY;
+      joy.dx = joy.dy = 0;
+    }
+  }
+}, { passive: true });
+
+window.addEventListener('touchmove', e => {
+  if (!joy.active) return;
+  let found = false;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) {
+      found = true;
+      joy.cx = t.clientX;
+      joy.cy = t.clientY;
+      const vx = joy.cx - joy.sx;
+      const vy = joy.cy - joy.sy;
+      const len = Math.hypot(vx, vy);
+      const maxR = 44;
+      if (len > 4) {
+        const cl = Math.min(len, maxR);
+        joy.dx = (vx / len) * (cl / maxR);
+        joy.dy = (vy / len) * (cl / maxR);
+      } else {
+        joy.dx = joy.dy = 0;
+      }
+    }
+  }
+  if (!found && !Array.from(e.touches).some(at => at.identifier === joy.id)) {
+    resetJoystick();
+  }
+}, { passive: true });
+
+window.addEventListener('touchend', e => {
+  if (!joy.active) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) resetJoystick();
+  }
+  if (e.touches.length === 0) resetJoystick();
+}, { passive: true });
+
+window.addEventListener('touchcancel', () => resetJoystick(), { passive: true });
+
+canvas.addEventListener('mousedown', e => {
+  AudioSys.init();
+  if (gameState === 'playing' && buildModeOpen && e.clientY < H - 145 && e.clientY > 110) {
+    const wx = player.x + (e.clientX - W / 2);
+    const wy = player.y + (e.clientY - H / 2);
+    placeStructureAt(wx, wy);
+  }
+});
+
+/* ============================================================================
+   7. ESTADO DO JOGO & LÓGICA DE COMBATE
+   ============================================================================ */
+let gameState = 'lobby';
+let gameTime = 0, kills = 0, runCoins = 0, depositedCoins = 0, scrap = 25;
+let healPool = 0, medicTimer = 0, nanoTimer = 0, surviveAccum = 0;
+let autoSaveTimer = 0, spawnTimer = 0, nextBossTime = 90, airdropTimer = 35;
+let buildModeOpen = false, selectedBuildId = 'turret', revivedUsed = false;
+let lobbyAnimTime = 0, lobbyFrame = 0;
+
+let player = null;
+let bullets = [], enemyBullets = [], enemies = [], drops = [], particles = [], floatTexts = [];
+let allyRobots = [], squadAllies = [], structures = [], airdrops = [], powerTimers = {};
+let activeBuff = null; // { type: 'rapid'|'shield', timer: 12 }
+
+function angleToDir(ang) {
+  const deg = ((ang * 180 / Math.PI) + 360) % 360;
+  if (deg >= 315 || deg < 45) return 'direita';
+  if (deg >= 45 && deg < 135) return 'frente';
+  if (deg >= 135 && deg < 225) return 'esquerda';
+  return 'costas';
+}
+
+function getCharLevel(id) {
+  return Math.max(1, Number(gameSave.charLevels[id]) || 1);
+}
+
+function startGame() {
+  AudioSys.init();
+  const ch = CHARS[gameSave.selectedChar] || CHARS.soldado;
+  const lv = getCharLevel(ch.id);
+  const bestBonus = getBestiaryBonuses();
+
+  let maxHp = Math.round(ch.hp * (1 + (lv - 1) * 0.08)) + bestBonus.hp;
+  if (gameSave.ownedMachines.includes('armor')) maxHp += 35;
+  if (gameSave.ownedMachines.includes('vital')) maxHp += 60;
+
+  let spd = Math.min(148, ch.speed * (1 + (lv - 1) * 0.012 + bestBonus.speed));
+  if (gameSave.ownedMachines.includes('swift')) spd *= 1.12;
+  if (gameSave.ownedMachines.includes('scope')) spd *= 1.10;
+
+  let dmgMult = ch.dmg * (1 + (lv - 1) * 0.07) + bestBonus.dmg;
+  if (gameSave.ownedMachines.includes('sharp')) dmgMult += 0.18;
+  if (gameSave.ownedMachines.includes('overclock')) dmgMult += 0.20;
+  if (gameSave.ownedMachines.includes('scope')) dmgMult += 0.25;
+
+  let cdMult = Math.max(0.4, 1 - bestBonus.cd);
+  if (gameSave.ownedMachines.includes('rapid')) cdMult *= 0.85;
+  if (gameSave.ownedMachines.includes('overclock')) cdMult *= 0.90;
+  if (gameSave.ownedMachines.includes('scope')) cdMult *= 0.85;
+
+  let critChance = (ch.id === 'mercenario' ? 0.20 : 0.05) + bestBonus.crit;
+  if (gameSave.ownedMachines.includes('critamp')) critChance += 0.20;
+
+  player = {
+    x: 0, y: 0,
+    hp: maxHp, maxHp,
+    speed: spd,
+    dmgMult,
+    cdMult,
+    critChance,
+    xp: 0, xpNext: 30, lv: 1,
+    dir: 'frente',
+    aimAngle: 0,
+    hasTarget: false,
+    animState: 'idle',
+    animTimer: 0, animFrame: 0,
+    fireTimer: 0,
+    dashCd: 0, dashTimer: 0, invuln: 0,
+    dashVx: 0, dashVy: 0,
+    weaponId: gameSave.equippedWeapon,
+    weaponEvo: 0,
+    charId: ch.id
+  };
+
+  gameTime = 0; kills = 0; runCoins = 0; depositedCoins = 0;
+  scrap = gameSave.ownedMachines.includes('scrapgen') ? 65 : 25;
+  healPool = 0; medicTimer = 0; nanoTimer = 0; surviveAccum = 0;
+  autoSaveTimer = 0; spawnTimer = 0.5; nextBossTime = 90; airdropTimer = 35;
+  activeBuff = null;
+  buildModeOpen = false;
+  revivedUsed = false;
+  resetJoystick();
+
+  bullets = []; enemyBullets = []; enemies = []; drops = [];
+  particles = []; floatTexts = []; structures = []; airdrops = [];
+  powerTimers = {};
+
+  // Esquadrão de Aliados Humanos (até 2)
+  squadAllies = [];
+  const eqSquad = (gameSave.equippedSquad || []).slice(0, 2);
+  eqSquad.forEach((cid, i) => {
+    const sc = CHARS[cid];
+    if (!sc) return;
+    const ang = (i === 0 ? -0.8 : 0.8);
+    squadAllies.push({
+      charId: cid,
+      x: Math.cos(ang) * 34,
+      y: Math.sin(ang) * 34,
+      hp: Math.round(sc.hp * 1.4),
+      maxHp: Math.round(sc.hp * 1.4),
+      dmg: Math.round(16 * sc.dmg * (1 + (lv - 1) * 0.05)),
+      cdTimer: rand(0.1, 0.5),
+      dir: 'frente',
+      aimAngle: 0,
+      animFrame: 0,
+      animTimer: 0,
+      weaponId: i === 0 ? 'rifle' : 'shotgun'
+    });
+  });
+
+  // Robôs Aliados (até 4)
+  allyRobots = [];
+  let eqRob = (gameSave.equippedRobots || []).slice(0, 4);
+  if (eqRob.length === 0 && (gameSave.ownedRobots || []).length > 0) {
+    eqRob = gameSave.ownedRobots.slice(0, 4);
+    gameSave.equippedRobots = [...eqRob];
+  }
+  eqRob.forEach((rid, i) => {
+    const rb = ROBOTS[rid];
+    if (!rb) return;
+    const ang = (Math.PI * 2 * i) / Math.max(1, eqRob.length);
+    allyRobots.push({
+      id: rid,
+      x: Math.cos(ang) * 38,
+      y: Math.sin(ang) * 38,
+      hp: rb.hp,
+      maxHp: rb.hp,
+      cdTimer: rand(0.1, 0.5)
+    });
+  });
+
+  document.getElementById('lobbyScreen').classList.add('hidden');
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('hud').classList.add('active');
+  miniCanvas.classList.add('active');
+  ['pauseBtn', 'buildBtn', 'healBtn', 'dashBtn'].forEach(id => document.getElementById(id).classList.add('active'));
+  renderBuildBar();
+  updateHud();
+  gameState = 'playing';
+}
+
+function triggerDash() {
+  if (!player || player.dashCd > 0) return;
+  let mx = joy.dx, my = joy.dy;
+  if (keys['w'] || keys['arrowup']) my -= 1;
+  if (keys['s'] || keys['arrowdown']) my += 1;
+  if (keys['a'] || keys['arrowleft']) mx -= 1;
+  if (keys['d'] || keys['arrowright']) mx += 1;
+  const len = Math.hypot(mx, my);
+  if (len > 0.05) {
+    player.dashVx = (mx / len) * player.speed * 4.1;
+    player.dashVy = (my / len) * player.speed * 4.1;
+  } else {
+    player.dashVx = Math.cos(player.aimAngle) * player.speed * 4.1;
+    player.dashVy = Math.sin(player.aimAngle) * player.speed * 4.1;
+  }
+  player.dashTimer = 0.28;
+  player.invuln = 0.42;
+  player.dashCd = gameSave.ownedMachines.includes('thruster') ? 2.1 : 3.2;
+  AudioSys.play('shoot');
+}
+
+function triggerHeal() {
+  if (!player || healPool < 1 || player.hp >= player.maxHp) return;
+  const need = player.maxHp - player.hp;
+  const used = Math.min(need, Math.floor(healPool));
+  if (used <= 0) return;
+  player.hp += used;
+  healPool -= used;
+  AudioSys.play('heal');
+  spawnFloatText(player.x, player.y - 20, `+${used} HP`, '#4ade80');
+}
+
+function bankPendingCoins() {
+  const pending = runCoins - depositedCoins;
+  if (pending > 0) {
+    const bestBonus = getBestiaryBonuses();
+    const coinMult = (gameSave.ownedMachines.includes('greed') ? 1.25 : 1) + bestBonus.coins;
+    const gained = Math.round(pending * coinMult);
+    gameSave.coins += gained;
+    gameSave.stats.totalCoins = (gameSave.stats.totalCoins || 0) + gained;
+    depositedCoins = runCoins;
+  }
+}
+
+function endGame() {
+  gameState = 'gameover';
+  bankPendingCoins();
+  const bestBonus = getBestiaryBonuses();
+  const coinMult = (gameSave.ownedMachines.includes('greed') ? 1.25 : 1) + bestBonus.coins;
+  const totalMatchCoins = Math.round(runCoins * coinMult);
+  gameSave.stats.bestTime = Math.max(gameSave.stats.bestTime || 0, Math.floor(gameTime));
+  saveGame(true);
+
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('bossBar').classList.remove('active');
+  document.getElementById('buffBanner').classList.remove('active');
+  miniCanvas.classList.remove('active');
+  document.getElementById('buildBar').classList.remove('active');
+  ['pauseBtn', 'buildBtn', 'healBtn', 'dashBtn'].forEach(id => document.getElementById(id).classList.remove('active'));
+
+  const m = String(Math.floor(gameTime / 60)).padStart(2, '0');
+  const s = String(Math.floor(gameTime % 60)).padStart(2, '0');
+  document.getElementById('finalTime').textContent = `${m}:${s}`;
+  document.getElementById('finalKills').textContent = kills;
+  document.getElementById('finalCoins').textContent = `+${totalMatchCoins}`;
+  const revBtn = document.getElementById('reviveBtn');
+  if (revBtn) revBtn.style.display = revivedUsed ? 'none' : 'block';
+  document.getElementById('gameOverScreen').classList.remove('hidden');
+}
+
+function triggerRevive() {
+  if (!player || revivedUsed) return;
+  revivedUsed = true;
+  player.hp = Math.max(1, Math.round(player.maxHp * 0.5));
+  player.invuln = 2.5;
+  resetJoystick();
+
+  // Onda de choque de renascimento afasta e fere inimigos próximos
+  for (const en of enemies) {
+    const d = Math.hypot(en.x - player.x, en.y - player.y);
+    if (!en.dead && d < 180) {
+      if (d > 1) {
+        en.x += ((en.x - player.x) / d) * 90;
+        en.y += ((en.y - player.y) / d) * 90;
+      }
+      damageEnemy(en, Math.round(60 * player.dmgMult));
+    }
+  }
+  spawnParticles(player.x, player.y, '#4ade80', 18);
+  AudioSys.play('lvup');
+
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('hud').classList.add('active');
+  miniCanvas.classList.add('active');
+  ['pauseBtn', 'buildBtn', 'healBtn', 'dashBtn'].forEach(id => document.getElementById(id).classList.add('active'));
+  gameState = 'playing';
+  showToast('💖 SEGUNDA CHANCE ATIVADA!');
+}
+
+function spawnEnemy(forceBoss = false) {
+  const ang = rand(0, Math.PI * 2);
+  const rad = Math.max(W, H) * 0.62 + 45;
+  const ex = player.x + Math.cos(ang) * rad;
+  const ey = player.y + Math.sin(ang) * rad;
+  const minPassed = gameTime / 60;
+  const scale = 1 + minPassed * 0.42;
+
+  if (forceBoss) {
+    const bossKind = Math.floor(gameTime / 90) % 4;
+    const names = ['COLOSSO DE FERRO', 'HYDRA MUTANTE', 'NECRO-LORDE', 'TITÃ VULCÂNICO'];
+    enemies.push({
+      x: ex, y: ey,
+      type: 'boss', bossKind,
+      name: names[bossKind],
+      hp: Math.round(950 * scale),
+      maxHp: Math.round(950 * scale),
+      speed: 44 + minPassed * 1.5,
+      dmg: Math.round(24 * (1 + minPassed * 0.2)),
+      r: 22,
+      shootCd: 1.8,
+      slowTimer: 0
+    });
+    showToast(`⚠ CHEFE: ${names[bossKind]}!`);
+    return;
+  }
+
+  const r = Math.random();
+  let type = 'walker', hp = 32, speed = 52, dmg = 10, rSz = 12;
+  if (r < 0.22 && gameTime > 20) { type = 'runner'; hp = 24; speed = 84; dmg = 9; }
+  else if (r < 0.38 && gameTime > 45) { type = 'tank'; hp = 95; speed = 36; dmg = 18; rSz = 15; }
+  else if (r < 0.52 && gameTime > 35) { type = 'shooter'; hp = 34; speed = 46; dmg = 12; }
+  else if (r < 0.64 && gameTime > 60) { type = 'exploder'; hp = 28; speed = 74; dmg = 34; }
+
+  enemies.push({
+    x: ex, y: ey,
+    type, bossKind: 0,
+    hp: Math.round(hp * scale),
+    maxHp: Math.round(hp * scale),
+    speed: speed + Math.min(25, minPassed * 1.5),
+    dmg: Math.round(dmg * (1 + minPassed * 0.16)),
+    r: rSz,
+    shootCd: rand(1.4, 2.4),
+    slowTimer: 0
+  });
+}
+
+function fireWeapon(originX, originY, baseAngle, wp, dmgMult, evo = 0, isPlayer = true) {
+  const extraPellets = evo >= 1 ? (wp.pellets === 1 ? 1 : 2) : 0;
+  const totalPellets = wp.pellets + extraPellets + (evo >= 3 ? 1 : 0);
+  const evoDmg = 1 + evo * 0.28;
+  const evoCol = evo === 1 ? '#38bdf8' : (evo === 2 ? '#c084fc' : (evo >= 3 ? '#facc15' : wp.col));
+
+  for (let i = 0; i < totalPellets; i++) {
+    const offset = totalPellets === 1 ? 0 : ((i / (totalPellets - 1)) - 0.5) * (wp.spread + 0.08);
+    const a = baseAngle + offset + rand(-wp.spread * 0.3, wp.spread * 0.3);
+    const isCrit = isPlayer && Math.random() < player.critChance;
+    bullets.push({
+      x: originX + Math.cos(a) * 12,
+      y: originY + Math.sin(a) * 12,
+      vx: Math.cos(a) * wp.speed * (1 + evo * 0.08),
+      vy: Math.sin(a) * wp.speed * (1 + evo * 0.08),
+      dmg: Math.round(wp.dmg * dmgMult * evoDmg * (isCrit ? 2 : 1)),
+      crit: isCrit,
+      pierce: wp.pierce + (evo >= 2 ? 1 : 0),
+      splash: wp.splash || 0,
+      col: evoCol,
+      sz: wp.sz + (evo >= 2 ? 1 : 0),
+      life: wp.life || 1.35,
+      hitIds: new Set()
+    });
+  }
+  if (isPlayer) AudioSys.play('shoot');
+}
+
+function damageEnemy(en, dmg, crit = false) {
+  en.hp -= dmg;
+  spawnFloatText(en.x, en.y - 12, crit ? `${dmg}!` : `${dmg}`, crit ? '#facc15' : '#f8fafc');
+  if (en.hp <= 0 && !en.dead) {
+    en.dead = true;
+    kills++;
+    gameSave.stats.totalKills = (gameSave.stats.totalKills || 0) + 1;
+    addDailyProgress('kills', 1);
+
+    if (en.type === 'boss') {
+      const bk = `boss_${en.bossKind}`;
+      gameSave.bestiary[bk] = (gameSave.bestiary[bk] || 0) + 1;
+    } else {
+      gameSave.bestiary[en.type] = (gameSave.bestiary[en.type] || 0) + 1;
+    }
+
+    if (gameSave.equippedPowers.includes('vamp')) healPool += 2;
+    if (en.type === 'exploder') {
+      AudioSys.play('explosion');
+      spawnParticles(en.x, en.y, '#f97316', 14);
+      for (const other of enemies) {
+        if (!other.dead && dist2(en.x, en.y, other.x, other.y) < 55 * 55) {
+          other.hp -= Math.round(en.dmg * 1.6);
+        }
+      }
+    }
+
+    const lucky = gameSave.ownedMachines.includes('lucky') ? 1.5 : 1;
+    drops.push({ x: en.x, y: en.y, type: 'xp', val: en.type === 'boss' ? 40 : 6 });
+    if (Math.random() < 0.45 * lucky || en.type === 'boss') {
+      drops.push({ x: en.x + rand(-8, 8), y: en.y + rand(-8, 8), type: 'coin', val: en.type === 'boss' ? 25 : 2 });
+    }
+    if (Math.random() < 0.25 * lucky || en.type === 'boss') {
+      const scBonus = (player.charId === 'nomade' ? 1.3 : 1) * (gameSave.ownedMachines.includes('scrapgen') ? 1.2 : 1);
+      drops.push({ x: en.x + rand(-8, 8), y: en.y + rand(-8, 8), type: 'scrap', val: Math.round((en.type === 'boss' ? 20 : 4) * scBonus) });
+    }
+    if (Math.random() < 0.14 * lucky) {
+      drops.push({ x: en.x, y: en.y, type: 'med', val: player.charId === 'cientista' ? 14 : 9 });
+    }
+  }
+}
+
+function hurtPlayer(rawDmg) {
+  if (player.invuln > 0 || (activeBuff && activeBuff.type === 'shield')) return;
+  let dmg = rawDmg;
+  if (gameSave.ownedMachines.includes('generator')) dmg *= 0.85;
+  dmg = Math.max(1, Math.round(dmg));
+  player.hp -= dmg;
+  player.invuln = 0.45;
+  AudioSys.play('hurt');
+  spawnFloatText(player.x, player.y - 18, `-${dmg}`, '#ef4444');
+  if (player.hp <= 0) {
+    player.hp = 0;
+    endGame();
+  }
+}
+
+function placeStructureAt(wx, wy) {
+  const bd = BUILDS[selectedBuildId];
+  if (!bd) return;
+  if (scrap < bd.cost) {
+    showToast(`SUCATA INSUFICIENTE (${bd.cost}🔩)`);
+    return;
+  }
+  // Alinhamento exato na grade 32x32
+  const gx = Math.floor(wx / 32) * 32 + 16;
+  const gy = Math.floor(wy / 32) * 32 + 16;
+  if (structures.some(s => Math.abs(s.x - gx) < 20 && Math.abs(s.y - gy) < 20)) {
+    showToast('BLOCO 32x32 OCUPADO!');
+    return;
+  }
+  scrap -= bd.cost;
+  structures.push({
+    id: bd.id, x: gx, y: gy,
+    hp: bd.hp, maxHp: bd.hp,
+    cdTimer: 0
+  });
+  gameSave.stats.totalBuilds = (gameSave.stats.totalBuilds || 0) + 1;
+  addDailyProgress('builds', 1);
+  AudioSys.play('buy');
+  spawnParticles(gx, gy, bd.col, 8);
+}
+
+function spawnParticles(x, y, col, count = 6) {
+  for (let i = 0; i < count; i++) {
+    const a = rand(0, Math.PI * 2);
+    const sp = rand(30, 110);
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, col, life: rand(0.2, 0.45) });
+  }
+}
+
+function spawnFloatText(x, y, txt, col) {
+  floatTexts.push({ x, y, txt, col, life: 0.75 });
+}
+
+function openLevelUpModal() {
+  gameState = 'levelup';
+  resetJoystick();
+  AudioSys.play('lvup');
+  const cardsEl = document.getElementById('levelUpCards');
+  cardsEl.innerHTML = '';
+
+  const pool = [
+    { title: '⚔ DANO +15%', desc: 'Aumenta o dano da sua arma e poderes.', apply: () => { player.dmgMult += 0.15; } },
+    { title: '⚡ CADÊNCIA +15%', desc: 'Atira 15% mais rápido.', apply: () => { player.cdMult *= 0.85; } },
+    { title: '❤ VIDA MÁXIMA +35', desc: 'Aumenta HP máximo e restaura 35 HP.', apply: () => { player.maxHp += 35; player.hp = Math.min(player.maxHp, player.hp + 35); } },
+    { title: '👟 VELOCIDADE +10%', desc: 'Move-se mais rápido para desviar.', apply: () => { player.speed = Math.min(165, player.speed * 1.10); } },
+    { title: '💊 RESERVA DE CURA +25', desc: 'Adiciona +25 HP prontos no botão de cura.', apply: () => { healPool += 25; } },
+    { title: '🔩 SUCATA TÁTICA +30', desc: 'Recebe +30 sucata para construir defesas.', apply: () => { scrap += 30; } }
+  ];
+
+  // Evolução de Arma no meio da partida (até estágio 3)
+  if (player.weaponEvo < 3) {
+    const nextEvo = player.weaponEvo + 1;
+    const stars = '★'.repeat(nextEvo);
+    pool.unshift({
+      evo: true,
+      title: `🌟 EVOLUIR ARMA (${stars})`,
+      desc: `Evolui ${WEAPONS[player.weaponId].name} para o estágio ${nextEvo}: +28% dano, projéteis extras e aura energética!`,
+      apply: () => { player.weaponEvo = nextEvo; }
+    });
+  }
+
+  const chosen = [];
+  if (pool[0].evo && Math.random() < 0.65) chosen.push(pool.shift());
+  while (chosen.length < 3 && pool.length > 0) {
+    const idx = Math.floor(Math.random() * pool.length);
+    chosen.push(pool.splice(idx, 1)[0]);
+  }
+
+  chosen.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'lv-card' + (c.evo ? ' evo' : '');
+    btn.innerHTML = `<div class="lv-card-title">${c.title}</div><div class="lv-card-desc">${c.desc}</div>`;
+    btn.onclick = () => {
+      c.apply();
+      document.getElementById('levelUpModal').classList.add('hidden');
+      gameState = 'playing';
+    };
+    cardsEl.appendChild(btn);
+  });
+
+  document.getElementById('levelUpModal').classList.remove('hidden');
+}
+
+function updateGame(dt) {
+  gameTime += dt;
+  autoSaveTimer += dt;
+  if (autoSaveTimer >= 15) {
+    autoSaveTimer = 0;
+    bankPendingCoins();
+    saveGame(true);
+  }
+
+  surviveAccum += dt;
+  if (surviveAccum >= 1) {
+    const sec = Math.floor(surviveAccum);
+    surviveAccum -= sec;
+    gameSave.stats.totalTime = (gameSave.stats.totalTime || 0) + sec;
+    addDailyProgress('survive', sec);
+  }
+
+  // Buff temporário de AirDrop
+  if (activeBuff) {
+    activeBuff.timer -= dt;
+    const banner = document.getElementById('buffBanner');
+    if (activeBuff.timer <= 0) {
+      activeBuff = null;
+      banner.classList.remove('active');
+    } else {
+      banner.classList.add('active');
+      banner.textContent = activeBuff.type === 'rapid'
+        ? `⚡ CADÊNCIA 2X (${Math.ceil(activeBuff.timer)}s)`
+        : `🛡 ESCUDO INVULNERÁVEL (${Math.ceil(activeBuff.timer)}s)`;
+    }
+  }
+
+  // Passiva Robô Médico (+10 HP na reserva a cada 5 min) e Nanorreparo (+5 HP/min)
+  if (allyRobots.some(r => r.id === 'medico')) {
+    medicTimer += dt;
+    if (medicTimer >= 300) { medicTimer -= 300; healPool += 10; showToast('🤖 MÉDICO: +10 HP NA CURA!'); }
+  }
+  if (gameSave.ownedMachines.includes('nanorepair')) {
+    nanoTimer += dt;
+    if (nanoTimer >= 60) { nanoTimer -= 60; healPool += 5; }
+  }
+
+  // Movimento do Jogador
+  if (player.dashCd > 0) player.dashCd = Math.max(0, player.dashCd - dt);
+  if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+
+  let moving = false;
+  if (player.dashTimer > 0) {
+    player.dashTimer -= dt;
+    player.x += player.dashVx * dt;
+    player.y += player.dashVy * dt;
+    moving = true;
+    if (Math.random() < 0.7) spawnParticles(player.x, player.y, '#38bdf8', 1);
+  } else {
+    let mx = joy.dx, my = joy.dy;
+    if (keys['w'] || keys['arrowup']) my -= 1;
+    if (keys['s'] || keys['arrowdown']) my += 1;
+    if (keys['a'] || keys['arrowleft']) mx -= 1;
+    if (keys['d'] || keys['arrowright']) mx += 1;
+    const len = Math.hypot(mx, my);
+    if (len > 0.05) {
+      const norm = Math.min(1, len);
+      player.x += (mx / len) * norm * player.speed * dt;
+      player.y += (my / len) * norm * player.speed * dt;
+      moving = true;
+      if (!player.hasTarget) player.aimAngle = Math.atan2(my, mx);
+    }
+  }
+
+  // Mira automática no inimigo mais próximo
+  let nearest = null, bestD2 = 340 * 340;
+  for (const en of enemies) {
+    if (en.dead) continue;
+    const d = dist2(player.x, player.y, en.x, en.y);
+    if (d < bestD2) { bestD2 = d; nearest = en; }
+  }
+  if (nearest) {
+    player.hasTarget = true;
+    player.aimAngle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+  } else {
+    player.hasTarget = false;
+  }
+
+  // Personagem gira SEMPRE para onde a arma está mirando/atirando
+  player.dir = angleToDir(player.aimAngle);
+  player.animState = moving ? (player.dashTimer > 0 ? 'run' : 'walk') : 'idle';
+  player.animTimer += dt;
+  if (player.animTimer >= 0.11) {
+    player.animTimer = 0;
+    player.animFrame = (player.animFrame + 1) % 6;
+  }
+
+  // Disparo da Arma Principal
+  const wp = WEAPONS[player.weaponId] || WEAPONS.pistol;
+  const buffCd = (activeBuff && activeBuff.type === 'rapid') ? 0.5 : 1;
+  player.fireTimer -= dt;
+  if (nearest && player.fireTimer <= 0) {
+    player.fireTimer = Math.max(0.05, wp.cd * player.cdMult * buffCd);
+    fireWeapon(player.x, player.y, player.aimAngle, wp, player.dmgMult, player.weaponEvo, true);
+  }
+
+  // Poderes Equipados (até 3)
+  gameSave.equippedPowers.forEach((pid, idx) => {
+    powerTimers[pid] = (powerTimers[pid] || 0) - dt;
+    if (pid === 'saw' || pid === 'shield') {
+      const ang = gameTime * 3.5 + idx * 2;
+      const ox = player.x + Math.cos(ang) * 44;
+      const oy = player.y + Math.sin(ang) * 44;
+      if (pid === 'saw') {
+        for (const en of enemies) {
+          if (!en.dead && dist2(ox, oy, en.x, en.y) < 22 * 22 && (powerTimers[pid] <= 0)) {
+            damageEnemy(en, Math.round(18 * player.dmgMult));
+          }
+        }
+        if (powerTimers[pid] <= 0) powerTimers[pid] = 0.25;
+      } else {
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          if (dist2(ox, oy, enemyBullets[i].x, enemyBullets[i].y) < 18 * 18) enemyBullets.splice(i, 1);
+        }
+      }
+    } else if (pid === 'fireaura' && powerTimers[pid] <= 0) {
+      powerTimers[pid] = 0.55;
+      for (const en of enemies) {
+        if (!en.dead && dist2(player.x, player.y, en.x, en.y) < 72 * 72) {
+          damageEnemy(en, Math.round(14 * player.dmgMult));
+        }
+      }
+    } else if (pid === 'frost' && powerTimers[pid] <= 0) {
+      powerTimers[pid] = 0.4;
+      for (const en of enemies) {
+        if (!en.dead && dist2(player.x, player.y, en.x, en.y) < 95 * 95) en.slowTimer = 1.2;
+      }
+    } else if (pid === 'lightning' && powerTimers[pid] <= 0 && enemies.length > 0) {
+      powerTimers[pid] = 1.6;
+      const t = enemies[Math.floor(Math.random() * enemies.length)];
+      if (t && !t.dead) {
+        damageEnemy(t, Math.round(55 * player.dmgMult), true);
+        spawnParticles(t.x, t.y, '#facc15', 8);
+      }
+    } else if (pid === 'sonic' && powerTimers[pid] <= 0) {
+      powerTimers[pid] = 3.2;
+      for (const en of enemies) {
+        const d = Math.hypot(en.x - player.x, en.y - player.y);
+        if (!en.dead && d < 110 && d > 1) {
+          en.x += ((en.x - player.x) / d) * 42;
+          en.y += ((en.y - player.y) / d) * 42;
+          damageEnemy(en, Math.round(24 * player.dmgMult));
+        }
+      }
+    } else if (pid === 'void' && powerTimers[pid] <= 0 && nearest) {
+      powerTimers[pid] = 4.5;
+      for (const en of enemies) {
+        if (!en.dead && dist2(nearest.x, nearest.y, en.x, en.y) < 110 * 110) {
+          en.x += (nearest.x - en.x) * 0.45;
+          en.y += (nearest.y - en.y) * 0.45;
+          damageEnemy(en, Math.round(48 * player.dmgMult));
+        }
+      }
+      spawnParticles(nearest.x, nearest.y, '#818cf8', 12);
+    } else if (pid === 'meteor' && powerTimers[pid] <= 0 && enemies.length > 0) {
+      powerTimers[pid] = 2.6;
+      const t = enemies[Math.floor(Math.random() * enemies.length)];
+      if (t) {
+        for (const en of enemies) {
+          if (!en.dead && dist2(t.x, t.y, en.x, en.y) < 60 * 60) damageEnemy(en, Math.round(70 * player.dmgMult));
+        }
+        spawnParticles(t.x, t.y, '#f97316', 12);
+      }
+    } else if (pid === 'toxic' && powerTimers[pid] <= 0) {
+      powerTimers[pid] = 0.7;
+      for (const en of enemies) {
+        if (!en.dead && dist2(player.x, player.y, en.x, en.y) < 88 * 88) damageEnemy(en, Math.round(16 * player.dmgMult));
+      }
+    } else if ((pid === 'missiles' || pid === 'sentinel') && powerTimers[pid] <= 0 && nearest) {
+      powerTimers[pid] = pid === 'sentinel' ? 0.55 : 1.1;
+      fireWeapon(player.x, player.y - 10, player.aimAngle, WEAPONS.rocket, player.dmgMult * 0.55, 0, false);
+    } else if (pid === 'demon' && powerTimers[pid] <= 0 && nearest) {
+      powerTimers[pid] = 0.35;
+      damageEnemy(nearest, Math.round(28 * player.dmgMult));
+      spawnParticles(nearest.x, nearest.y, '#fde047', 4);
+    } else if (pid === 'xpp' && powerTimers[pid] <= 0) {
+      powerTimers[pid] = 6.5;
+      for (const en of enemies) {
+        if (!en.dead && dist2(player.x, player.y, en.x, en.y) < 220 * 220) {
+          damageEnemy(en, Math.round(95 * player.dmgMult), true);
+        }
+      }
+      spawnParticles(player.x, player.y, '#ec4899', 18);
+    }
+  });
+
+  // Esquadrão de Aliados Humanos
+  squadAllies.forEach((sa, idx) => {
+    const sideAng = player.aimAngle + (idx === 0 ? -1.4 : 1.4);
+    const tx = player.x + Math.cos(sideAng) * 34;
+    const ty = player.y + Math.sin(sideAng) * 34;
+    const dx = tx - sa.x, dy = ty - sa.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 6) {
+      sa.x += (dx / dist) * Math.min(dist, 125 * dt);
+      sa.y += (dy / dist) * Math.min(dist, 125 * dt);
+      sa.animTimer += dt;
+      if (sa.animTimer >= 0.12) { sa.animTimer = 0; sa.animFrame = (sa.animFrame + 1) % 6; }
+    } else {
+      sa.animFrame = 0;
+    }
+
+    let target = null, td = 260 * 260;
+    for (const en of enemies) {
+      if (en.dead) continue;
+      const d = dist2(sa.x, sa.y, en.x, en.y);
+      if (d < td) { td = d; target = en; }
+    }
+    if (target) {
+      sa.aimAngle = Math.atan2(target.y - sa.y, target.x - sa.x);
+      sa.dir = angleToDir(sa.aimAngle);
+      sa.cdTimer -= dt;
+      if (sa.cdTimer <= 0) {
+        sa.cdTimer = 0.55;
+        fireWeapon(sa.x, sa.y, sa.aimAngle, WEAPONS[sa.weaponId] || WEAPONS.rifle, 0.75, 0, false);
+      }
+    } else {
+      sa.dir = player.dir;
+      sa.aimAngle = player.aimAngle;
+    }
+  });
+
+  // Robôs Aliados (IA tática próxima ao jogador)
+  for (let i = allyRobots.length - 1; i >= 0; i--) {
+    const r = allyRobots[i];
+    const spec = ROBOTS[r.id];
+    if (!spec) continue;
+    const orbitAng = gameTime * 1.1 + (Math.PI * 2 * i) / Math.max(1, allyRobots.length);
+    let gx = player.x + Math.cos(orbitAng) * 46;
+    let gy = player.y + Math.sin(orbitAng) * 46;
+
+    if (r.id === 'collector' && drops.length > 0) {
+      let bestDrop = null, bd2 = 155 * 155;
+      for (const dr of drops) {
+        const d = dist2(player.x, player.y, dr.x, dr.y);
+        if (d < bd2) { bd2 = d; bestDrop = dr; }
+      }
+      if (bestDrop) { gx = bestDrop.x; gy = bestDrop.y; }
+    }
+
+    const dx = gx - r.x, dy = gy - r.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 4) {
+      r.x += (dx / dist) * Math.min(dist, 135 * dt);
+      r.y += (dy / dist) * Math.min(dist, 135 * dt);
+    }
+
+    r.cdTimer -= dt;
+    if (r.cdTimer <= 0 && nearest) {
+      r.cdTimer = spec.cd;
+      const ang = Math.atan2(nearest.y - r.y, nearest.x - r.x);
+      bullets.push({
+        x: r.x, y: r.y,
+        vx: Math.cos(ang) * 340, vy: Math.sin(ang) * 340,
+        dmg: spec.dmg, crit: false, pierce: 1, splash: r.id === 'bomber' ? 32 : 0,
+        col: spec.col, sz: 3, life: 1.0, hitIds: new Set()
+      });
+    }
+  }
+
+  // Estruturas Construídas
+  for (let i = structures.length - 1; i >= 0; i--) {
+    const st = structures[i];
+    const spec = BUILDS[st.id];
+    if (!spec) continue;
+    st.cdTimer -= dt;
+    if (st.id === 'medstation' && st.cdTimer <= 0) {
+      st.cdTimer = spec.cd;
+      if (dist2(player.x, player.y, st.x, st.y) < spec.range * spec.range && player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + 10);
+        spawnFloatText(player.x, player.y - 16, '+10 HP', '#4ade80');
+      }
+    } else if (st.id === 'magnetpylon') {
+      for (const dr of drops) {
+        const d = Math.hypot(st.x - dr.x, st.y - dr.y);
+        if (d < spec.range && d > 2) {
+          dr.x += ((st.x - dr.x) / d) * 180 * dt;
+          dr.y += ((st.y - dr.y) / d) * 180 * dt;
+        }
+      }
+    } else if (spec.dmg > 0 && st.cdTimer <= 0) {
+      let target = null, td = spec.range * spec.range;
+      for (const en of enemies) {
+        if (en.dead) continue;
+        const d = dist2(st.x, st.y, en.x, en.y);
+        if (d < td) { td = d; target = en; }
+      }
+      if (target) {
+        if (st.id === 'mine') {
+          for (const en of enemies) {
+            if (!en.dead && dist2(st.x, st.y, en.x, en.y) < 65 * 65) damageEnemy(en, spec.dmg);
+          }
+          AudioSys.play('explosion');
+          spawnParticles(st.x, st.y, '#ef4444', 12);
+          structures.splice(i, 1);
+          continue;
+        }
+        st.cdTimer = spec.cd;
+        const a = Math.atan2(target.y - st.y, target.x - st.x);
+        bullets.push({
+          x: st.x, y: st.y,
+          vx: Math.cos(a) * 380, vy: Math.sin(a) * 380,
+          dmg: spec.dmg, crit: false, pierce: st.id === 'railcannon' ? 6 : 1,
+          splash: st.id === 'mortar' ? 45 : 0,
+          col: spec.col, sz: 4, life: 1.1, hitIds: new Set()
+        });
+      }
+    }
+    if (st.hp <= 0) structures.splice(i, 1);
+  }
+
+  // Spawn de Zumbis, Hordas e Chefes
+  const minPassed = gameTime / 60;
+  const hordeMult = 1 + Math.floor(minPassed);
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnTimer = Math.max(0.18, 1.05 - minPassed * 0.14);
+    const batch = Math.min(4, 1 + Math.floor(minPassed * 0.6));
+    for (let b = 0; b < batch; b++) spawnEnemy(false);
+  }
+  if (gameTime >= nextBossTime) {
+    nextBossTime += 90;
+    spawnEnemy(true);
+  }
+
+  // AirDrops no Mapa
+  airdropTimer -= dt;
+  if (airdropTimer <= 0) {
+    airdropTimer = 45;
+    const a = rand(0, Math.PI * 2);
+    const dist = rand(180, 320);
+    airdrops.push({ x: player.x + Math.cos(a) * dist, y: player.y + Math.sin(a) * dist, prog: 0 });
+    showToast('📦 AIRDROP DE SUPRIMENTOS CAIU!');
+  }
+  for (let i = airdrops.length - 1; i >= 0; i--) {
+    const ad = airdrops[i];
+    if (dist2(player.x, player.y, ad.x, ad.y) < 46 * 46) {
+      ad.prog += dt;
+      if (ad.prog >= 3.5) {
+        scrap += 30;
+        runCoins += 25;
+        healPool += 20;
+        gameSave.stats.totalAirdrops = (gameSave.stats.totalAirdrops || 0) + 1;
+        activeBuff = { type: Math.random() < 0.5 ? 'rapid' : 'shield', timer: 12 };
+        AudioSys.play('lvup');
+        spawnParticles(ad.x, ad.y, '#facc15', 16);
+        showToast('📦 AIRDROP RESGATADO! +30🔩 +25💰 +20💊');
+        airdrops.splice(i, 1);
+      }
+    } else {
+      ad.prog = Math.max(0, ad.prog - dt * 0.5);
+    }
+  }
+
+  // Atualização de Projéteis do Jogador
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.life -= dt;
+    if (b.life <= 0) { bullets.splice(i, 1); continue; }
+
+    for (const en of enemies) {
+      if (en.dead || b.hitIds.has(en)) continue;
+      if (dist2(b.x, b.y, en.x, en.y) < (en.r + b.sz) ** 2) {
+        b.hitIds.add(en);
+        damageEnemy(en, b.dmg, b.crit);
+        if (b.splash > 0) {
+          spawnParticles(b.x, b.y, b.col, 8);
+          for (const other of enemies) {
+            if (!other.dead && other !== en && dist2(b.x, b.y, other.x, other.y) < b.splash * b.splash) {
+              damageEnemy(other, Math.round(b.dmg * 0.65));
+            }
+          }
+        }
+        b.pierce--;
+        if (b.pierce <= 0) { bullets.splice(i, 1); break; }
+      }
+    }
+  }
+
+  // Atualização de Inimigos
+  let activeBoss = null;
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const en = enemies[i];
+    if (en.dead) { enemies.splice(i, 1); continue; }
+    if (en.type === 'boss') activeBoss = en;
+
+    if (en.slowTimer > 0) en.slowTimer -= dt;
+    const spd = en.speed * (en.slowTimer > 0 ? 0.55 : 1);
+    const dx = player.x - en.x, dy = player.y - en.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > 1) {
+      en.x += (dx / dist) * spd * dt;
+      en.y += (dy / dist) * spd * dt;
+    }
+
+    // Reposiciona inimigos muito longe
+    if (dist > 950) {
+      const a = rand(0, Math.PI * 2);
+      en.x = player.x + Math.cos(a) * 480;
+      en.y = player.y + Math.sin(a) * 480;
+    }
+
+    // Tiro de Cuspidor / Boss
+    if ((en.type === 'shooter' || en.type === 'boss') && dist < 320) {
+      en.shootCd -= dt;
+      if (en.shootCd <= 0) {
+        en.shootCd = en.type === 'boss' ? 1.6 : 2.5;
+        const a = Math.atan2(dy, dx);
+        const bSpd = gameSave.equippedPowers.includes('chrono') ? 95 : 175;
+        enemyBullets.push({ x: en.x, y: en.y, vx: Math.cos(a) * bSpd, vy: Math.sin(a) * bSpd, dmg: en.dmg, life: 2.8 });
+      }
+    }
+
+    // Colisão com Estruturas
+    for (const st of structures) {
+      if (dist2(en.x, en.y, st.x, st.y) < (en.r + 14) ** 2) {
+        st.hp -= en.dmg * dt * 1.4;
+        en.x -= (dx / Math.max(1, dist)) * spd * dt;
+        en.y -= (dy / Math.max(1, dist)) * spd * dt;
+      }
+    }
+
+    // Colisão com Jogador
+    if (dist < en.r + 11) {
+      hurtPlayer(en.dmg);
+      if (gameSave.equippedPowers.includes('thorns')) damageEnemy(en, Math.round(en.dmg * 1.5));
+    }
+  }
+
+  // Barra de Boss
+  const bossBar = document.getElementById('bossBar');
+  if (activeBoss) {
+    bossBar.classList.add('active');
+    document.getElementById('bossName').textContent = activeBoss.name;
+    document.getElementById('bossFill').style.width = `${clamp((activeBoss.hp / activeBoss.maxHp) * 100, 0, 100)}%`;
+  } else {
+    bossBar.classList.remove('active');
+  }
+
+  // Projéteis Inimigos
+  for (let i = enemyBullets.length - 1; i >= 0; i--) {
+    const eb = enemyBullets[i];
+    eb.x += eb.vx * dt;
+    eb.y += eb.vy * dt;
+    eb.life -= dt;
+    if (eb.life <= 0) { enemyBullets.splice(i, 1); continue; }
+    if (dist2(eb.x, eb.y, player.x, player.y) < 13 * 13) {
+      hurtPlayer(eb.dmg);
+      enemyBullets.splice(i, 1);
+    }
+  }
+
+  // Coleta de Drops (Imã Quântico puxa TODAS as moedas e XP do mapa inteiro!)
+  const hasFullMagnet = gameSave.ownedMachines.includes('magnet');
+  const xpMult = (player.charId === 'cientista' ? 1.2 : 1) * (gameSave.ownedMachines.includes('reactor') ? 1.25 : 1);
+
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const dr = drops[i];
+    const d = Math.hypot(player.x - dr.x, player.y - dr.y);
+    const pullRange = (hasFullMagnet && (dr.type === 'coin' || dr.type === 'xp')) ? 99999 : 65;
+    const pullSpeed = (hasFullMagnet && (dr.type === 'coin' || dr.type === 'xp')) ? 340 : 190;
+
+    if (d < pullRange && d > 1) {
+      dr.x += ((player.x - dr.x) / d) * pullSpeed * dt;
+      dr.y += ((player.y - dr.y) / d) * pullSpeed * dt;
+    }
+
+    if (d < 18) {
+      if (dr.type === 'xp') {
+        player.xp += Math.round(dr.val * xpMult);
+        if (player.xp >= player.xpNext) {
+          player.xp -= player.xpNext;
+          player.lv++;
+          player.xpNext = Math.round(player.xpNext * 1.32);
+          openLevelUpModal();
+        }
+      } else if (dr.type === 'coin') {
+        runCoins += dr.val;
+        AudioSys.play('coin');
+      } else if (dr.type === 'scrap') {
+        scrap += dr.val;
+      } else if (dr.type === 'med') {
+        healPool += dr.val;
+        spawnFloatText(player.x, player.y - 16, `+${dr.val}💊`, '#4ade80');
+      }
+      drops.splice(i, 1);
+    }
+  }
+
+  // Partículas e Textos Flutuantes
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = floatTexts.length - 1; i >= 0; i--) {
+    const ft = floatTexts[i];
+    ft.y -= 24 * dt; ft.life -= dt;
+    if (ft.life <= 0) floatTexts.splice(i, 1);
+  }
+
+  updateHud(hordeMult);
+}
+
+function updateHud(hordeMult = 1) {
+  if (!player) return;
+  document.getElementById('hudHp').textContent = `HP ${Math.ceil(player.hp)}/${player.maxHp}`;
+  document.getElementById('hpFill').style.width = `${clamp((player.hp / player.maxHp) * 100, 0, 100)}%`;
+  document.getElementById('hudHorde').textContent = `HORDA ${hordeMult}x`;
+  document.getElementById('hudLv').textContent = `LV ${player.lv}`;
+  const m = String(Math.floor(gameTime / 60)).padStart(2, '0');
+  const s = String(Math.floor(gameTime % 60)).padStart(2, '0');
+  document.getElementById('hudTime').textContent = `${m}:${s}`;
+  document.getElementById('hudKills').textContent = `KILLS ${kills}`;
+  document.getElementById('xpFill').style.width = `${clamp((player.xp / player.xpNext) * 100, 0, 100)}%`;
+  document.getElementById('hudCoins').textContent = `💰${runCoins}`;
+  document.getElementById('hudScrap').textContent = `🔩${scrap}`;
+  const stars = player.weaponEvo > 0 ? ' ' + '★'.repeat(player.weaponEvo) : '';
+  document.getElementById('hudWeapon').textContent = `${WEAPONS[player.weaponId].name}${stars}`;
+
+  const healBtn = document.getElementById('healBtn');
+  document.getElementById('healPoolTxt').textContent = `+${Math.floor(healPool)} HP`;
+  healBtn.classList.toggle('ready', healPool >= 1 && player.hp < player.maxHp);
+
+  const dashBtn = document.getElementById('dashBtn');
+  if (player.dashCd > 0) {
+    dashBtn.classList.add('cd');
+    document.getElementById('dashCdTxt').textContent = `${player.dashCd.toFixed(1)}s`;
+  } else {
+    dashBtn.classList.remove('cd');
+    document.getElementById('dashCdTxt').textContent = 'OK';
+  }
+}
+
+/* ============================================================================
+   8. RENDERIZAÇÃO DO CENÁRIO 32x32, PERSONAGENS, AURA DA ARMA E MINIMAPA
+   ============================================================================ */
+function drawArmedCharacter(charId, x, y, dir, frame, state, aimAngle, weaponId, evo = 0, scale = 2) {
+  const ch = CHARS[charId] || CHARS.soldado;
+  // Sombra
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 14 * (scale / 2), 9 * (scale / 2), 4 * (scale / 2), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const drawX = x - 8 * scale;
+  const drawY = y - 14 * scale;
+
+  // Se mirando para trás, desenha arma atrás do corpo
+  if (dir === 'costas') drawWeaponInHand(ch, x, y, aimAngle, weaponId, evo, scale);
+  ch.sprite.desenhar(ctx, state, dir, frame, drawX, drawY, scale);
+  if (dir !== 'costas') drawWeaponInHand(ch, x, y, aimAngle, weaponId, evo, scale);
+}
+
+function drawWeaponInHand(ch, x, y, aimAngle, weaponId, evo, scale) {
+  const wpSpr = getWeaponSpr(weaponId);
+  const flipY = Math.cos(aimAngle) < 0;
+  const shoulderX = x + (flipY ? -3 : 3) * (scale / 2);
+  const shoulderY = y + 1 * (scale / 2);
+  const gripDist = 7 * (scale / 2);
+  const handX = shoulderX + Math.cos(aimAngle) * gripDist;
+  const handY = shoulderY + Math.sin(aimAngle) * gripDist;
+
+  // Braço articulado conectando ombro à mão
+  ctx.strokeStyle = ch.armCol;
+  ctx.lineWidth = 3 * (scale / 2);
+  ctx.beginPath();
+  ctx.moveTo(shoulderX, shoulderY);
+  ctx.lineTo(handX, handY);
+  ctx.stroke();
+
+  // Arma com aura envolvente na silhueta (sem quadrado amarelo)
+  ctx.save();
+  ctx.translate(handX, handY);
+  ctx.rotate(aimAngle);
+  if (flipY) ctx.scale(1, -1);
+
+  const wScale = 0.85 * (scale / 2);
+  if (evo > 0) {
+    const auraCol = evo === 1 ? '#38bdf8' : (evo === 2 ? '#c084fc' : '#facc15');
+    ctx.shadowColor = auraCol;
+    ctx.shadowBlur = 6 + evo * 3;
+    // Faíscas energéticas na ponta do cano
+    if (Math.random() < 0.45) {
+      ctx.fillStyle = auraCol;
+      ctx.fillRect(11 * wScale + rand(-2, 3), rand(-3, 2), 2, 2);
+    }
+  }
+  ctx.drawImage(wpSpr, -3 * wScale, -5 * wScale, 16 * wScale, 10 * wScale);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // Mãozinha fechada segurando exatamente a empunhadura da arma
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(Math.round(handX - 2.5), Math.round(handY - 2.5), 5, 5);
+  ctx.fillStyle = ch.handCol;
+  ctx.fillRect(Math.round(handX - 1.5), Math.round(handY - 1.5), 3, 3);
+}
+
+function drawScenery32(camX, camY) {
+  const map = MAPS[gameSave.selectedMap] || MAPS[0];
+  const tile = 32;
+  const startCol = Math.floor((camX - W / 2) / tile) - 1;
+  const endCol = Math.ceil((camX + W / 2) / tile) + 1;
+  const startRow = Math.floor((camY - H / 2) / tile) - 1;
+  const endRow = Math.ceil((camY + H / 2) / tile) + 1;
+
+  for (let r = startRow; r <= endRow; r++) {
+    for (let c = startCol; c <= endCol; c++) {
+      const sx = Math.round(c * tile - camX + W / 2);
+      const sy = Math.round(r * tile - camY + H / 2);
+      const hash = Math.abs((c * 73856093) ^ (r * 19349663)) % 100;
+
+      // Estrada asfaltada destruída
+      const isRoad = (Math.abs(c % 14) <= 1) || (Math.abs(r % 16) === 0);
+      if (isRoad) {
+        ctx.fillStyle = map.road;
+        ctx.fillRect(sx, sy, tile, tile);
+        if (c % 14 === 0 && r % 2 === 0) {
+          ctx.fillStyle = '#ca8a04';
+          ctx.fillRect(sx + 15, sy + 6, 2, 16);
+        }
+      } else {
+        ctx.fillStyle = ((c + r) & 1) === 0 ? map.bg1 : map.bg2;
+        ctx.fillRect(sx, sy, tile, tile);
+        if (hash < 12) {
+          ctx.fillStyle = map.accent;
+          ctx.globalAlpha = 0.22;
+          ctx.fillRect(sx + 10, sy + 12, 12, 8);
+          ctx.globalAlpha = 1;
+        } else if (hash < 22) {
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.fillRect(sx + 8, sy + 14, 14, 2);
+          ctx.fillRect(sx + 14, sy + 16, 6, 2);
+        }
+      }
+    }
+  }
+}
+
+function drawMinimap() {
+  miniCtx.clearRect(0, 0, 96, 96);
+  miniCtx.fillStyle = '#060a14';
+  miniCtx.fillRect(0, 0, 96, 96);
+
+  // Grade radar
+  miniCtx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+  miniCtx.lineWidth = 1;
+  miniCtx.strokeRect(16, 16, 64, 64);
+  miniCtx.beginPath();
+  miniCtx.moveTo(48, 0); miniCtx.lineTo(48, 96);
+  miniCtx.moveTo(0, 48); miniCtx.lineTo(96, 48);
+  miniCtx.stroke();
+
+  const scale = 0.08; // ~600px de raio no radar
+  // Estruturas (azul)
+  miniCtx.fillStyle = '#38bdf8';
+  for (const st of structures) {
+    const mx = 48 + (st.x - player.x) * scale;
+    const my = 48 + (st.y - player.y) * scale;
+    if (mx >= 2 && mx <= 94 && my >= 2 && my <= 94) miniCtx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+  }
+  // Inimigos e Chefes (vermelho)
+  for (const en of enemies) {
+    const mx = 48 + (en.x - player.x) * scale;
+    const my = 48 + (en.y - player.y) * scale;
+    if (mx >= 2 && mx <= 94 && my >= 2 && my <= 94) {
+      miniCtx.fillStyle = en.type === 'boss' ? '#facc15' : '#ef4444';
+      const sz = en.type === 'boss' ? 4 : 2;
+      miniCtx.fillRect(mx - sz / 2, my - sz / 2, sz, sz);
+    }
+  }
+  // Robôs Aliados (verde)
+  miniCtx.fillStyle = '#4ade80';
+  for (const r of allyRobots) {
+    const mx = 48 + (r.x - player.x) * scale;
+    const my = 48 + (r.y - player.y) * scale;
+    miniCtx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+  }
+  // Esquadrão Humano (ciano claro)
+  miniCtx.fillStyle = '#67e8f9';
+  for (const sa of squadAllies) {
+    const mx = 48 + (sa.x - player.x) * scale;
+    const my = 48 + (sa.y - player.y) * scale;
+    miniCtx.fillRect(mx - 2, my - 2, 4, 4);
+  }
+  // AirDrops (amarelo piscando)
+  if (Math.floor(gameTime * 4) % 2 === 0) {
+    miniCtx.fillStyle = '#fde047';
+    for (const ad of airdrops) {
+      const mx = clamp(48 + (ad.x - player.x) * scale, 4, 92);
+      const my = clamp(48 + (ad.y - player.y) * scale, 4, 92);
+      miniCtx.fillRect(mx - 2.5, my - 2.5, 5, 5);
+    }
+  }
+  // Jogador (ponto branco central)
+  miniCtx.fillStyle = '#ffffff';
+  miniCtx.fillRect(46, 46, 4, 4);
+}
+
+function renderLobbyScene(dt) {
+  lobbyAnimTime += dt;
+  if (lobbyAnimTime >= 0.16) {
+    lobbyAnimTime = 0;
+    lobbyFrame = (lobbyFrame + 1) % 6;
+  }
+  const cfg = gameSave.lobbyCfg || { fire: true, trees: true, stars: true, sky: 0, ground: 0 };
+  const skies = ['#0b1120', '#181024', '#0d1f1a'];
+  const grounds = ['#1e1b18', '#172026', '#1c2419'];
+
+  ctx.fillStyle = skies[cfg.sky % skies.length];
+  ctx.fillRect(0, 0, W, H);
+
+  if (cfg.stars) {
+    ctx.fillStyle = '#e2e8f0';
+    for (let i = 0; i < 32; i++) {
+      const sx = (i * 97) % W;
+      const sy = (i * 53) % Math.floor(H * 0.48);
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+  }
+
+  // Silhueta de ruínas no horizonte
+  const horizonY = Math.floor(H * 0.50);
+  ctx.fillStyle = '#111827';
+  for (let x = 0; x < W; x += 28) {
+    const bh = 28 + ((x * 13) % 46);
+    ctx.fillRect(x, horizonY - bh, 26, bh);
+  }
+
+  ctx.fillStyle = grounds[cfg.ground % grounds.length];
+  ctx.fillRect(0, horizonY, W, H - horizonY);
+
+  const cx = Math.floor(W / 2);
+  const cy = horizonY - 12;
+
+  // Fogueira do acampamento
+  if (cfg.fire) {
+    const fx = cx + 44, fy = cy + 12;
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(fx - 8, fy + 2, 16, 4);
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(fx, fy - 2, 7 + Math.sin(performance.now() * 0.015) * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(fx, fy - 1, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Robôs equipados no acampamento
+  (gameSave.equippedRobots || []).forEach((rid, i) => {
+    const spr = getRobotSpr(rid);
+    const rx = cx - 64 + (i % 2) * 22;
+    const ry = cy - 10 + Math.floor(i / 2) * 20 + Math.sin(performance.now() * 0.005 + i) * 2;
+    ctx.drawImage(spr, rx, ry, 20, 20);
+  });
+
+  // Aliados Humanos equipados no acampamento
+  (gameSave.equippedSquad || []).forEach((cid, i) => {
+    drawArmedCharacter(cid, cx + (i === 0 ? -36 : 74), cy + 4, 'frente', lobbyFrame, 'idle', 0, i === 0 ? 'rifle' : 'shotgun', 0, 2);
+  });
+
+  // Personagem Principal no centro
+  drawArmedCharacter(gameSave.selectedChar, cx, cy, 'frente', lobbyFrame, 'idle', 0, gameSave.equippedWeapon, 0, 2.5);
+}
+
+function renderGameScene() {
+  drawScenery32(player.x, player.y);
+
+  const toScreen = (wx, wy) => [Math.round(wx - player.x + W / 2), Math.round(wy - player.y + H / 2)];
+
+  // Pré-visualização da grade 32x32 se o modo de construção estiver aberto
+  if (buildModeOpen) {
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.25)';
+    ctx.lineWidth = 1;
+    const startX = Math.floor((player.x - W / 2) / 32) * 32;
+    const startY = Math.floor((player.y - H / 2) / 32) * 32;
+    for (let x = startX; x < player.x + W / 2; x += 32) {
+      const [sx] = toScreen(x, 0);
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+    }
+    for (let y = startY; y < player.y + H / 2; y += 32) {
+      const [, sy] = toScreen(0, y);
+      ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke();
+    }
+  }
+
+  // Estruturas
+  for (const st of structures) {
+    const [sx, sy] = toScreen(st.x, st.y);
+    const spr = getBuildSpr(st.id);
+    ctx.drawImage(spr, sx - 16, sy - 16, 32, 32);
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(sx - 12, sy - 20, 24, 3);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(sx - 12, sy - 20, 24 * clamp(st.hp / st.maxHp, 0, 1), 3);
+  }
+
+  // AirDrops + Seta indicadora na borda da tela
+  for (const ad of airdrops) {
+    const [sx, sy] = toScreen(ad.x, ad.y);
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 42, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(sx - 10, sy - 10, 20, 20);
+    ctx.strokeStyle = '#fde047';
+    ctx.strokeRect(sx - 10, sy - 10, 20, 20);
+
+    if (ad.prog > 0) {
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(sx - 14, sy - 18, 28 * clamp(ad.prog / 3.5, 0, 1), 4);
+    }
+
+    if (sx < 10 || sx > W - 10 || sy < 110 || sy > H - 70) {
+      const ang = Math.atan2(sy - H / 2, sx - W / 2);
+      const ix = clamp(W / 2 + Math.cos(ang) * (W / 2 - 24), 20, W - 20);
+      const iy = clamp(H / 2 + Math.sin(ang) * (H / 2 - 95), 125, H - 85);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(ix, iy, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Drops no chão
+  for (const dr of drops) {
+    const [sx, sy] = toScreen(dr.x, dr.y);
+    if (dr.type === 'xp') {
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(sx - 3, sy - 3, 6, 6);
+    } else if (dr.type === 'coin') {
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
+    } else if (dr.type === 'scrap') {
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(sx - 4, sy - 3, 8, 6);
+    } else if (dr.type === 'med') {
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(sx - 4, sy - 4, 8, 8);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(sx - 1, sy - 3, 2, 6);
+      ctx.fillRect(sx - 3, sy - 1, 6, 2);
+    }
+  }
+
+  // Inimigos Zumbis & Chefes
+  for (const en of enemies) {
+    const [sx, sy] = toScreen(en.x, en.y);
+    const spr = getEnemySpr(en.type, en.bossKind);
+    const w = en.type === 'boss' ? 64 : 32;
+    const h = en.type === 'boss' ? 64 : 40;
+    ctx.drawImage(spr, sx - w / 2, sy - h / 2, w, h);
+    if (en.type !== 'boss' && en.hp < en.maxHp) {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(sx - 10, sy - h / 2 - 4, 20, 3);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(sx - 10, sy - h / 2 - 4, 20 * clamp(en.hp / en.maxHp, 0, 1), 3);
+    }
+  }
+
+  // Robôs Aliados
+  for (const r of allyRobots) {
+    const [sx, sy] = toScreen(r.x, r.y);
+    ctx.drawImage(getRobotSpr(r.id), sx - 12, sy - 12, 24, 24);
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(sx - 10, sy - 16, 20, 3);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(sx - 10, sy - 16, 20 * clamp(r.hp / r.maxHp, 0, 1), 3);
+  }
+
+  // Aliados Humanos
+  for (const sa of squadAllies) {
+    const [sx, sy] = toScreen(sa.x, sa.y);
+    drawArmedCharacter(sa.charId, sx, sy, sa.dir, sa.animFrame, 'walk', sa.aimAngle, sa.weaponId, 0, 1.85);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(sx - 10, sy - 26, 20, 3);
+  }
+
+  // Jogador Principal
+  const [px, py] = toScreen(player.x, player.y);
+  drawArmedCharacter(player.charId, px, py, player.dir, player.animFrame, player.animState, player.aimAngle, player.weaponId, player.weaponEvo, 2);
+
+  // Efeitos visuais de Poderes Orbitais
+  gameSave.equippedPowers.forEach((pid, idx) => {
+    if (pid === 'saw' || pid === 'shield') {
+      const ang = gameTime * 3.5 + idx * 2;
+      const ox = px + Math.cos(ang) * 44;
+      const oy = py + Math.sin(ang) * 44;
+      ctx.fillStyle = pid === 'saw' ? '#e2e8f0' : '#38bdf8';
+      ctx.beginPath(); ctx.arc(ox, oy, 7, 0, Math.PI * 2); ctx.fill();
+    } else if (pid === 'fireaura' || pid === 'frost' || pid === 'toxic') {
+      ctx.strokeStyle = POWERS[pid].col;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px, py, 74, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  });
+
+  // Projéteis
+  for (const b of bullets) {
+    const [sx, sy] = toScreen(b.x, b.y);
+    ctx.fillStyle = b.col;
+    ctx.beginPath(); ctx.arc(sx, sy, b.sz, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const eb of enemyBullets) {
+    const [sx, sy] = toScreen(eb.x, eb.y);
+    ctx.fillStyle = '#a3e635';
+    ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Partículas e Textos
+  for (const p of particles) {
+    const [sx, sy] = toScreen(p.x, p.y);
+    ctx.fillStyle = p.col;
+    ctx.fillRect(sx - 2, sy - 2, 4, 4);
+  }
+  ctx.font = '8px "Press Start 2P", monospace';
+  ctx.textAlign = 'center';
+  for (const ft of floatTexts) {
+    const [sx, sy] = toScreen(ft.x, ft.y);
+    ctx.fillStyle = ft.col;
+    ctx.fillText(ft.txt, sx, sy);
+  }
+
+  // Desenho do Analógico Virtual quando ativo
+  if (joy.active) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(joy.sx, joy.sy, 44, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.beginPath(); ctx.arc(joy.sx + joy.dx * 44, joy.sy + joy.dy * 44, 18, 0, Math.PI * 2); ctx.fill();
+  }
+
+  drawMinimap();
+}
+
+/* ============================================================================
+   9. INTERFACE DO LOBBY, LOJA, MISSÕES, BESTIÁRIO (200) E RANKING TOP 50
+   ============================================================================ */
+let currentShopTab = 'weapons';
+let currentBestiaryTab = 'all';
+
+function refreshLobbyUI() {
+  document.getElementById('lobbyCoins').textContent = gameSave.coins.toLocaleString('pt-BR');
+  const ch = CHARS[gameSave.selectedChar] || CHARS.soldado;
+  const owned = gameSave.ownedChars.includes(ch.id);
+  const lv = getCharLevel(ch.id);
+  document.getElementById('charTitle').textContent = owned ? `${ch.name} (LV.${lv})` : `${ch.name} 🔒`;
+  document.getElementById('charSub').textContent = owned ? ch.role : `Desbloquear: 💰 ${ch.cost}`;
+
+  const upgBtn = document.getElementById('upgCharBtn');
+  if (!owned) {
+    upgBtn.textContent = `🔓 💰${ch.cost}`;
+  } else {
+    const upgCost = lv * 150;
+    upgBtn.textContent = `⬆ 💰${upgCost}`;
+  }
+
+  const map = MAPS[gameSave.selectedMap] || MAPS[0];
+  document.getElementById('mapTitle').textContent = map.name;
+  document.getElementById('mapSub').textContent = map.sub;
+
+  const chestBtn = document.getElementById('dailyChestBtn');
+  if (gameSave.daily && gameSave.daily.chestClaimed) {
+    chestBtn.classList.remove('glow');
+    chestBtn.textContent = '🎁 OK';
+  } else {
+    chestBtn.classList.add('glow');
+    chestBtn.textContent = '🎁 DIÁRIO';
+  }
+
+  const hasClaimableMission = gameSave.daily && gameSave.daily.tasks.some(t => t.prog >= t.goal && !t.claimed);
+  const mBtn = document.getElementById('missionsBtn');
+  mBtn.classList.toggle('glow', !!hasClaimableMission);
+  mBtn.textContent = hasClaimableMission ? '📋 RESGATAR!' : '📋 MISSÕES';
+
+  const doneCount = (gameSave.claimedAch || []).length;
+  document.getElementById('bestiaryBtn').textContent = `📖 ${doneCount}/200`;
+  updateMuteUI();
+}
+
+function updateMuteUI() {
+  const m = !!gameSave.muted;
+  const lb = document.getElementById('muteLobbyBtn');
+  const pb = document.getElementById('mutePauseBtn');
+  if (lb) lb.textContent = m ? '🔇' : '🔊';
+  if (pb) pb.textContent = m ? '🔇 SOM: MUDO' : '🔊 SOM: LIGADO';
+}
+
+function toggleMute() {
+  gameSave.muted = !gameSave.muted;
+  if (!gameSave.muted) AudioSys.init();
+  saveGame(true);
+  updateMuteUI();
+  showToast(gameSave.muted ? '🔇 ÁUDIO MUTADO' : '🔊 ÁUDIO ATIVADO');
+}
+
+function renderBuildBar() {
+  const bar = document.getElementById('buildBar');
+  const prevScroll = bar.scrollLeft;
+  bar.innerHTML = '';
+
+  // Suporte a arrastar com mouse/toque sem bloquear o deslocamento horizontal
+  if (!bar._dragBound) {
+    bar._dragBound = true;
+    let isDown = false, startX = 0, scrollStart = 0;
+    bar.addEventListener('mousedown', e => {
+      isDown = true;
+      startX = e.pageX;
+      scrollStart = bar.scrollLeft;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isDown) return;
+      bar.scrollLeft = scrollStart - (e.pageX - startX);
+    });
+    window.addEventListener('mouseup', () => { isDown = false; });
+  }
+
+  BUILD_LIST.forEach(bd => {
+    const slot = document.createElement('button');
+    slot.className = 'build-slot' + (selectedBuildId === bd.id ? ' selected' : '');
+    slot.innerHTML = `<span>${bd.name}</span><span style="color:#facc15">🔩${bd.cost}</span>`;
+
+    let sx = 0, sy = 0, moved = false;
+    slot.addEventListener('touchstart', e => {
+      if (e.touches[0]) {
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        moved = false;
+      }
+    }, { passive: true });
+    slot.addEventListener('touchmove', e => {
+      if (e.touches[0] && (Math.abs(e.touches[0].clientX - sx) > 8 || Math.abs(e.touches[0].clientY - sy) > 8)) {
+        moved = true;
+      }
+    }, { passive: true });
+    slot.addEventListener('touchend', e => {
+      if (!moved) {
+        e.preventDefault();
+        selectedBuildId = bd.id;
+        renderBuildBar();
+      }
+    });
+    slot.addEventListener('click', () => {
+      selectedBuildId = bd.id;
+      renderBuildBar();
+    });
+
+    bar.appendChild(slot);
+  });
+  bar.scrollLeft = prevScroll;
+}
+
+function renderShop() {
+  document.getElementById('shopCoins').textContent = gameSave.coins.toLocaleString('pt-BR');
+  const list = document.getElementById('shopList');
+  list.innerHTML = '';
+
+  const items = currentShopTab === 'weapons' ? WEAPON_LIST
+              : currentShopTab === 'powers' ? POWER_LIST
+              : currentShopTab === 'squad' ? CHAR_LIST
+              : currentShopTab === 'robots' ? ROBOT_LIST
+              : MACHINE_LIST;
+
+  items.forEach(it => {
+    let owned = false, equipped = false;
+    if (currentShopTab === 'weapons') {
+      owned = gameSave.ownedWeapons.includes(it.id);
+      equipped = gameSave.equippedWeapon === it.id;
+    } else if (currentShopTab === 'powers') {
+      owned = gameSave.ownedPowers.includes(it.id);
+      equipped = gameSave.equippedPowers.includes(it.id);
+    } else if (currentShopTab === 'squad') {
+      owned = gameSave.ownedSquad.includes(it.id);
+      equipped = gameSave.equippedSquad.includes(it.id);
+    } else if (currentShopTab === 'robots') {
+      owned = gameSave.ownedRobots.includes(it.id);
+      equipped = gameSave.equippedRobots.includes(it.id);
+    } else {
+      owned = gameSave.ownedMachines.includes(it.id);
+      equipped = owned;
+    }
+
+    const card = document.createElement('div');
+    card.className = 'item-card' + (equipped ? ' equipped' : (owned ? ' owned' : ''));
+
+    const prev = document.createElement('canvas');
+    prev.width = 24; prev.height = 24;
+    prev.className = 'item-preview';
+    const pCtx = prev.getContext('2d');
+    pCtx.imageSmoothingEnabled = false;
+    if (currentShopTab === 'weapons') pCtx.drawImage(getWeaponSpr(it.id), 2, 5, 20, 14);
+    else if (currentShopTab === 'robots') pCtx.drawImage(getRobotSpr(it.id), 2, 2, 20, 20);
+    else if (currentShopTab === 'squad') it.sprite.desenhar(pCtx, 'idle', 'frente', 0, 4, 0, 1);
+    else {
+      pCtx.fillStyle = it.col || '#38bdf8';
+      pCtx.fillRect(5, 5, 14, 14);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'item-info';
+    info.innerHTML = `<div class="item-name">${it.name}</div><div class="item-desc">${it.desc || it.role}</div>`;
+
+    const btn = document.createElement('button');
+    if (!owned) {
+      btn.className = 'item-btn buy';
+      btn.textContent = `💰${it.cost}`;
+      btn.onclick = () => {
+        if (gameSave.coins < it.cost) return showToast('MOEDAS INSUFICIENTES!');
+        gameSave.coins -= it.cost;
+        if (currentShopTab === 'weapons') { gameSave.ownedWeapons.push(it.id); gameSave.equippedWeapon = it.id; }
+        else if (currentShopTab === 'powers') {
+          gameSave.ownedPowers.push(it.id);
+          if (gameSave.equippedPowers.length < 3) gameSave.equippedPowers.push(it.id);
+        } else if (currentShopTab === 'squad') {
+          gameSave.ownedSquad.push(it.id);
+          if (gameSave.equippedSquad.length < 2) gameSave.equippedSquad.push(it.id);
+        } else if (currentShopTab === 'robots') {
+          gameSave.ownedRobots.push(it.id);
+          if (gameSave.equippedRobots.length < 4) gameSave.equippedRobots.push(it.id);
+        } else {
+          gameSave.ownedMachines.push(it.id);
+        }
+        AudioSys.play('buy');
+        saveGame(true);
+        refreshLobbyUI();
+        renderShop();
+      };
+    } else if (currentShopTab === 'machines') {
+      btn.className = 'item-btn unequip';
+      btn.textContent = 'ATIVO';
+    } else {
+      btn.className = equipped ? 'item-btn unequip' : 'item-btn equip';
+      btn.textContent = equipped ? 'EQUIPADO' : 'EQUIPAR';
+      btn.onclick = () => {
+        if (currentShopTab === 'weapons') {
+          gameSave.equippedWeapon = it.id;
+        } else if (currentShopTab === 'powers') {
+          const idx = gameSave.equippedPowers.indexOf(it.id);
+          if (idx >= 0) gameSave.equippedPowers.splice(idx, 1);
+          else {
+            if (gameSave.equippedPowers.length >= 3) gameSave.equippedPowers.shift();
+            gameSave.equippedPowers.push(it.id);
+          }
+        } else if (currentShopTab === 'squad') {
+          const idx = gameSave.equippedSquad.indexOf(it.id);
+          if (idx >= 0) gameSave.equippedSquad.splice(idx, 1);
+          else {
+            if (gameSave.equippedSquad.length >= 2) gameSave.equippedSquad.shift();
+            gameSave.equippedSquad.push(it.id);
+          }
+        } else if (currentShopTab === 'robots') {
+          const idx = gameSave.equippedRobots.indexOf(it.id);
+          if (idx >= 0) gameSave.equippedRobots.splice(idx, 1);
+          else {
+            if (gameSave.equippedRobots.length >= 4) gameSave.equippedRobots.shift();
+            gameSave.equippedRobots.push(it.id);
+          }
+        }
+        saveGame(true);
+        renderShop();
+      };
+    }
+
+    card.append(prev, info, btn);
+    list.appendChild(card);
+  });
+}
+
+function renderMissions() {
+  const list = document.getElementById('missionsList');
+  list.innerHTML = '';
+  gameSave.daily.tasks.forEach(t => {
+    const done = t.prog >= t.goal;
+    const card = document.createElement('div');
+    card.className = 'item-card' + (done ? ' equipped' : '');
+    card.innerHTML = `<div class="item-info"><div class="item-name">${t.title} (${t.prog}/${t.goal})</div><div class="item-desc">${t.desc}</div></div>`;
+    const btn = document.createElement('button');
+    if (t.claimed) {
+      btn.className = 'item-btn locked';
+      btn.textContent = 'OK';
+    } else if (done) {
+      btn.className = 'item-btn unequip';
+      btn.textContent = `💰+${t.reward}`;
+      btn.onclick = () => {
+        t.claimed = true;
+        gameSave.coins += t.reward;
+        AudioSys.play('coin');
+        saveGame(true);
+        refreshLobbyUI();
+        renderMissions();
+      };
+    } else {
+      btn.className = 'item-btn locked';
+      btn.textContent = `💰${t.reward}`;
+    }
+    card.appendChild(btn);
+    list.appendChild(card);
+  });
+}
+
+function renderBestiary() {
+  const claimed = gameSave.claimedAch || [];
+  document.getElementById('bestiaryTitle').textContent = `📖 BESTIÁRIO (${claimed.length}/200)`;
+  const b = getBestiaryBonuses();
+  document.getElementById('bestiaryBonusSummary').textContent =
+    `Bônus Ativos: +${(b.dmg * 100).toFixed(1)}% Dano | +${(b.cd * 100).toFixed(1)}% Cad. | +${b.hp} HP | +${(b.coins * 100).toFixed(1)}% Moedas | +${(b.crit * 100).toFixed(1)}% Crít`;
+
+  const list = document.getElementById('bestiaryList');
+  list.innerHTML = '';
+
+  const filtered = ACHIEVEMENTS_200.filter(a => currentBestiaryTab === 'all' || a.cat === currentBestiaryTab);
+  // Ordena: prontos para resgatar primeiro, depois em progresso, depois já resgatados
+  const sorted = [...filtered].sort((a, bItem) => {
+    const ca = claimed.includes(a.id), cb = claimed.includes(bItem.id);
+    const da = getAchProgress(a) >= a.goal && !ca;
+    const db = getAchProgress(bItem) >= bItem.goal && !cb;
+    if (da !== db) return da ? -1 : 1;
+    if (ca !== cb) return ca ? 1 : -1;
+    return 0;
+  });
+
+  sorted.slice(0, 60).forEach(ach => {
+    const prog = getAchProgress(ach);
+    const isClaimed = claimed.includes(ach.id);
+    const isReady = prog >= ach.goal && !isClaimed;
+
+    const card = document.createElement('div');
+    card.className = 'item-card' + (isClaimed ? ' equipped' : (isReady ? ' owned' : ''));
+
+    const prev = document.createElement('canvas');
+    prev.width = 24; prev.height = 24;
+    prev.className = 'item-preview';
+    const pCtx = prev.getContext('2d');
+    pCtx.imageSmoothingEnabled = false;
+    pCtx.drawImage(getEnemySpr(ach.type, ach.bossKind), 2, 1, 20, 22);
+
+    const info = document.createElement('div');
+    info.className = 'item-info';
+    info.innerHTML = `<div class="item-name">${ach.title}</div><div class="item-desc">${ach.desc} (${Math.min(prog, ach.goal)}/${ach.goal}) • <span style="color:#4ade80">${ach.bonusTxt}</span></div>`;
+
+    const btn = document.createElement('button');
+    if (isClaimed) {
+      btn.className = 'item-btn locked';
+      btn.textContent = 'ATIVO';
+    } else if (isReady) {
+      btn.className = 'item-btn unequip';
+      btn.textContent = `💰+${ach.rewardCoins}`;
+      btn.onclick = () => {
+        gameSave.claimedAch.push(ach.id);
+        gameSave.coins += ach.rewardCoins;
+        AudioSys.play('buy');
+        saveGame(true);
+        refreshLobbyUI();
+        renderBestiary();
+      };
+    } else {
+      btn.className = 'item-btn locked';
+      btn.textContent = `💰${ach.rewardCoins}`;
+    }
+
+    card.append(prev, info, btn);
+    list.appendChild(card);
+  });
+}
+
+function computePlayerRankScore() {
+  const st = gameSave.stats || {};
+  const achCount = (gameSave.claimedAch || []).length;
+  return Math.floor((st.totalKills || 0) * 2 + (st.bestTime || 0) * 15 + achCount * 450);
+}
+
+const GLOBAL_BOTS = [
+  ['OMEGA_KING', 245000], ['SHADOW_X', 198000], ['VALKYRIE_BR', 165000], ['CYBER_WOLF', 142000],
+  ['DARK_REAPER', 124000], ['IRON_NOVA', 108000], ['ZOMBIE_SLAYER', 94000], ['KAEL_PRIME', 82000],
+  ['TITAN_HUNTER', 71000], ['NEO_VIPER', 62000], ['GHOST_SNIPER', 54000], ['BLADE_STORM', 47000],
+  ['TOXIC_LORD', 41000], ['PHOENIX_99', 36000], ['APEX_SURVIVOR', 31500], ['NUCLEAR_FOX', 27500],
+  ['ZERO_COOL', 24000], ['STORM_BREAKER', 21000], ['PIXEL_HERO', 18500], ['RED_HUNTRESS', 16200],
+  ['FROST_BITE', 14200], ['PLASMA_GUN', 12500], ['NIGHT_STALKER', 11000], ['STEEL_GUARD', 9600],
+  ['LASER_HAWK', 8400], ['BIO_HAZARD', 7300], ['VENOM_STRIKE', 6400], ['TURRET_MASTER', 5600],
+  ['SCRAP_KING', 4900], ['DRONE_PILOT', 4300], ['NOMAD_SOUL', 3800], ['BUNKER_DEF', 3300],
+  ['ASH_WALKER', 2900], ['CRIMSON_EYE', 2500], ['VOLT_SPARK', 2150], ['ALPHA_UNIT', 1850],
+  ['DELTA_FORCE', 1600], ['ROOKIE_ONE', 1380], ['SURVIVOR_77', 1180], ['NIGHT_OWL', 990],
+  ['IRON_FIST', 840], ['GHOST_RUNNER', 700], ['STEEL_BOOT', 580], ['SPARKY_BOT', 470],
+  ['LONE_WOLF', 380], ['ECHO_SIX', 300], ['SCOUT_JR', 220], ['RECRUIT_01', 150], ['NEWBIE_Z', 80]
+];
+
+function renderRanking() {
+  document.getElementById('playerNickInput').value = gameSave.playerName || 'SOBREVIVENTE';
+  const myScore = computePlayerRankScore();
+  const entries = GLOBAL_BOTS.map(([name, pts]) => ({ name, pts, isMe: false }));
+  (gameSave.friendRanks || []).forEach(f => entries.push({ name: f.name, pts: f.pts, isMe: false, friend: true }));
+  entries.push({ name: gameSave.playerName || 'VOCÊ', pts: myScore, isMe: true });
+  entries.sort((a, b) => b.pts - a.pts);
+
+  const myPos = entries.findIndex(e => e.isMe) + 1;
+  document.getElementById('myRankBanner').innerHTML = `<span>SUA POSIÇÃO: #${myPos}</span><span>${myScore.toLocaleString('pt-BR')} PTS</span>`;
+
+  const list = document.getElementById('rankingList');
+  list.innerHTML = '';
+  entries.slice(0, 50).forEach((e, idx) => {
+    const row = document.createElement('div');
+    row.className = 'item-card' + (e.isMe ? ' equipped' : (e.friend ? ' owned' : ''));
+    const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+    row.innerHTML = `<div class="item-info"><div class="item-name">${medal} ${e.name}${e.isMe ? ' (VOCÊ)' : ''}</div></div><div style="font-size:var(--fs-2xs);color:#facc15">${e.pts.toLocaleString('pt-BR')} PTS</div>`;
+    list.appendChild(row);
+  });
+}
+
+/* ============================================================================
+   10. EVENTOS DOS BOTÕES E LOOP PRINCIPAL
+   ============================================================================ */
+bindMultiTouch(document.getElementById('pauseBtn'), () => {
+  if (gameState !== 'playing') return;
+  gameState = 'paused';
+  resetJoystick();
+  document.getElementById('pauseModal').classList.remove('hidden');
+});
+bindMultiTouch(document.getElementById('buildBtn'), () => {
+  if (gameState !== 'playing') return;
+  buildModeOpen = !buildModeOpen;
+  document.getElementById('buildBtn').classList.toggle('open', buildModeOpen);
+  document.getElementById('buildBar').classList.toggle('active', buildModeOpen);
+  if (buildModeOpen) showToast('TOQUE NO MAPA PARA CONSTRUIR!');
+});
+bindMultiTouch(document.getElementById('healBtn'), triggerHeal);
+bindMultiTouch(document.getElementById('dashBtn'), triggerDash);
+
+document.getElementById('resumeBtn').onclick = () => {
+  document.getElementById('pauseModal').classList.add('hidden');
+  gameState = 'playing';
+};
+document.getElementById('mutePauseBtn').onclick = toggleMute;
+document.getElementById('muteLobbyBtn').onclick = toggleMute;
+document.getElementById('helpBtn').onclick = () => {
+  document.getElementById('infoModalTitle').textContent = '❓ COMO JOGAR';
+  document.getElementById('infoModalBody').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <div>🕹 <b>MOVER:</b> Arraste o dedo em qualquer ponto da tela para usar o analógico.</div>
+      <div>🔫 <b>TIRO AUTOMÁTICO:</b> Seu personagem gira e atira sozinho no zumbi mais próximo.</div>
+      <div>🛠 <b>CONSTRUIR (32x32):</b> Toque em <b>🛠</b>, escolha a estrutura e toque no mapa usando Sucata (🔩).</div>
+      <div>💊 <b>CURA &amp; DASH:</b> Colete kits médicos para encher a reserva de cura e use <b>DASH</b> para escapar de cercos!</div>
+    </div>
+  `;
+  document.getElementById('infoModal').classList.remove('hidden');
+};
+document.getElementById('quitBtn').onclick = () => {
+  document.getElementById('pauseModal').classList.add('hidden');
+  endGame();
+};
+document.getElementById('reviveBtn').onclick = triggerRevive;
+document.getElementById('retryBtn').onclick = startGame;
+document.getElementById('homeBtn').onclick = () => {
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('lobbyScreen').classList.remove('hidden');
+  refreshLobbyUI();
+  gameState = 'lobby';
+};
+
+document.getElementById('playBtn').onclick = startGame;
+document.getElementById('shopBtn').onclick = () => {
+  renderShop();
+  document.getElementById('shopModal').classList.remove('hidden');
+};
+document.getElementById('closeShopBtn').onclick = () => document.getElementById('shopModal').classList.add('hidden');
+
+document.querySelectorAll('.tab[data-tab]').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.tab[data-tab]').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentShopTab = tab.dataset.tab;
+    renderShop();
+  };
+});
+
+document.getElementById('prevCharBtn').onclick = () => {
+  const idx = CHAR_LIST.findIndex(c => c.id === gameSave.selectedChar);
+  gameSave.selectedChar = CHAR_LIST[(idx - 1 + CHAR_LIST.length) % CHAR_LIST.length].id;
+  saveGame(true); refreshLobbyUI();
+};
+document.getElementById('nextCharBtn').onclick = () => {
+  const idx = CHAR_LIST.findIndex(c => c.id === gameSave.selectedChar);
+  gameSave.selectedChar = CHAR_LIST[(idx + 1) % CHAR_LIST.length].id;
+  saveGame(true); refreshLobbyUI();
+};
+document.getElementById('prevMapBtn').onclick = () => {
+  gameSave.selectedMap = (gameSave.selectedMap - 1 + MAPS.length) % MAPS.length;
+  saveGame(true); refreshLobbyUI();
+};
+document.getElementById('nextMapBtn').onclick = () => {
+  gameSave.selectedMap = (gameSave.selectedMap + 1) % MAPS.length;
+  saveGame(true); refreshLobbyUI();
+};
+
+document.getElementById('upgCharBtn').onclick = () => {
+  const ch = CHARS[gameSave.selectedChar];
+  if (!gameSave.ownedChars.includes(ch.id)) {
+    if (gameSave.coins < ch.cost) return showToast('MOEDAS INSUFICIENTES!');
+    gameSave.coins -= ch.cost;
+    gameSave.ownedChars.push(ch.id);
+    AudioSys.play('buy');
+    showToast(`${ch.name} DESBLOQUEADO!`);
+  } else {
+    const lv = getCharLevel(ch.id);
+    const cost = lv * 150;
+    if (gameSave.coins < cost) return showToast('MOEDAS INSUFICIENTES!');
+    gameSave.coins -= cost;
+    gameSave.charLevels[ch.id] = lv + 1;
+    AudioSys.play('buy');
+    showToast(`${ch.name} SUBIU PARA LV.${lv + 1}!`);
+  }
+  saveGame(true); refreshLobbyUI();
+};
+
+document.getElementById('dailyChestBtn').onclick = () => {
+  if (!gameSave.daily || gameSave.daily.date !== todayKey()) gameSave.daily = makeDailyState();
+  if (gameSave.daily.chestClaimed) return showToast('BAÚ DIÁRIO JÁ RESGATADO HOJE!');
+  gameSave.daily.chestClaimed = true;
+  gameSave.coins += 200;
+  AudioSys.play('coin');
+  saveGame(true); refreshLobbyUI();
+  showToast('🎁 BAÚ DIÁRIO: +200 MOEDAS!');
+};
+
+document.getElementById('missionsBtn').onclick = () => {
+  renderMissions();
+  document.getElementById('missionsModal').classList.remove('hidden');
+};
+document.getElementById('closeMissionsBtn').onclick = () => document.getElementById('missionsModal').classList.add('hidden');
+
+document.getElementById('bestiaryBtn').onclick = () => {
+  renderBestiary();
+  document.getElementById('bestiaryModal').classList.remove('hidden');
+};
+document.getElementById('closeBestiaryBtn').onclick = () => document.getElementById('bestiaryModal').classList.add('hidden');
+document.querySelectorAll('.b-tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.b-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentBestiaryTab = tab.dataset.btab;
+    renderBestiary();
+  };
+});
+document.getElementById('claimAllAchBtn').onclick = () => {
+  let count = 0, coins = 0;
+  for (const a of ACHIEVEMENTS_200) {
+    if (!gameSave.claimedAch.includes(a.id) && getAchProgress(a) >= a.goal) {
+      gameSave.claimedAch.push(a.id);
+      coins += a.rewardCoins;
+      count++;
+    }
+  }
+  if (count === 0) return showToast('NENHUMA CONQUISTA PRONTA!');
+  gameSave.coins += coins;
+  AudioSys.play('lvup');
+  saveGame(true); refreshLobbyUI(); renderBestiary();
+  showToast(`🏆 ${count} CONQUISTAS RESGATADAS (+💰${coins})!`);
+};
+
+document.getElementById('rankingBtn').onclick = () => {
+  renderRanking();
+  document.getElementById('rankingModal').classList.remove('hidden');
+};
+document.getElementById('closeRankingBtn').onclick = () => document.getElementById('rankingModal').classList.add('hidden');
+document.getElementById('saveNickBtn').onclick = () => {
+  const val = document.getElementById('playerNickInput').value.trim().toUpperCase();
+  if (val) {
+    gameSave.playerName = val.slice(0, 14);
+    saveGame(true); renderRanking();
+    showToast('APELIDO ATUALIZADO!');
+  }
+};
+document.getElementById('shareRankBtn').onclick = () => {
+  const payload = btoa(JSON.stringify({ name: gameSave.playerName, pts: computePlayerRankScore() }));
+  const ta = document.createElement('textarea');
+  ta.value = payload;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  showToast('CÓDIGO DE RANK COPIADO!');
+};
+document.getElementById('importRankBtn').onclick = () => {
+  document.getElementById('rankingModal').classList.add('hidden');
+  document.getElementById('infoModalTitle').textContent = '📥 ADICIONAR AMIGO NO RANK';
+  document.getElementById('infoModalBody').innerHTML = `
+    <p style="margin-bottom:8px;">Cole abaixo o código de Rank do seu amigo:</p>
+    <textarea id="friendCodeInput" class="save-box" placeholder="Cole o código aqui..."></textarea>
+    <button id="confirmFriendBtn" class="big-btn play" style="margin-top:8px;">ADICIONAR À TABELA</button>
+  `;
+  document.getElementById('infoModal').classList.remove('hidden');
+  document.getElementById('confirmFriendBtn').onclick = () => {
+    try {
+      const data = JSON.parse(atob(document.getElementById('friendCodeInput').value.trim()));
+      if (data && data.name && typeof data.pts === 'number') {
+        gameSave.friendRanks = (gameSave.friendRanks || []).filter(f => f.name !== data.name);
+        gameSave.friendRanks.push({ name: String(data.name).slice(0, 14), pts: Math.max(0, Math.floor(data.pts)) });
+        saveGame(true);
+        document.getElementById('infoModal').classList.add('hidden');
+        renderRanking();
+        document.getElementById('rankingModal').classList.remove('hidden');
+        showToast('AMIGO ADICIONADO AO RANK!');
+      }
+    } catch (e) { showToast('CÓDIGO INVÁLIDO!'); }
+  };
+};
+
+document.getElementById('loreBtn').onclick = () => {
+  const ch = CHARS[gameSave.selectedChar] || CHARS.soldado;
+  document.getElementById('infoModalTitle').textContent = `📖 ${ch.name}`;
+  document.getElementById('infoModalBody').innerHTML = `<p style="margin-bottom:10px;">${ch.lore}</p><p style="color:#38bdf8;">Dica: Combine robôs aliados, estruturas em blocos 32x32 e evoluções de armas para sobreviver às hordas!</p>`;
+  document.getElementById('infoModal').classList.remove('hidden');
+};
+
+document.getElementById('lobbyThemeBtn').onclick = () => {
+  gameSave.lobbyCfg.sky = ((gameSave.lobbyCfg.sky || 0) + 1) % 3;
+  gameSave.lobbyCfg.ground = ((gameSave.lobbyCfg.ground || 0) + 1) % 3;
+  saveGame(true);
+  showToast('CENÁRIO DO LOBBY ALTERADO!');
+};
+
+document.getElementById('saveBtn').onclick = () => {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(gameSave))));
+  document.getElementById('infoModalTitle').textContent = '💾 BACKUP & RESTAURAR';
+  document.getElementById('infoModalBody').innerHTML = `
+    <p style="margin-bottom:6px;color:#4ade80;">Seu progresso já é salvo automaticamente!</p>
+    <textarea id="saveCodeBox" class="save-box">${code}</textarea>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+      <button id="copySaveBtn" class="q-btn upg" style="padding:8px;">📋 COPIAR</button>
+      <button id="loadSaveBtn" class="q-btn" style="padding:8px;border-color:#38bdf8;color:#38bdf8;">📥 CARREGAR</button>
+    </div>
+  `;
+  document.getElementById('infoModal').classList.remove('hidden');
+  document.getElementById('copySaveBtn').onclick = () => {
+    const box = document.getElementById('saveCodeBox');
+    box.select();
+    document.execCommand('copy');
+    showToast('CÓDIGO COPIADO!');
+  };
+  document.getElementById('loadSaveBtn').onclick = () => {
+    try {
+      const raw = document.getElementById('saveCodeBox').value.trim();
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      gameSave = sanitizeSave(parsed);
+      saveGame(true);
+      refreshLobbyUI();
+      document.getElementById('infoModal').classList.add('hidden');
+      showToast('SAVE RESTAURADO COM SUCESSO!');
+    } catch (e) { showToast('CÓDIGO DE SAVE INVÁLIDO!'); }
+  };
+};
+document.getElementById('closeInfoBtn').onclick = () => document.getElementById('infoModal').classList.add('hidden');
+
+// Impede iniciar sem ter o personagem comprado
+const origPlay = document.getElementById('playBtn').onclick;
+document.getElementById('playBtn').onclick = () => {
+  const ch = CHARS[gameSave.selectedChar];
+  if (!gameSave.ownedChars.includes(ch.id)) {
+    return showToast(`DESBLOQUEIE ${ch.name} PRIMEIRO!`);
+  }
+  origPlay();
+};
+
+refreshLobbyUI();
+
+let lastTs = performance.now();
+function gameLoop(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+
+  if (gameState === 'lobby') {
+    renderLobbyScene(dt);
+  } else if (gameState === 'playing') {
+    updateGame(dt);
+    renderGameScene();
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+window.onload = () => {
+  requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
+```
